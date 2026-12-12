@@ -44,6 +44,7 @@ export function createApp(auth, injectedDb) {
         redact: [
           "req.headers.cookie",
           "req.headers.authorization",
+          "req.headers.referer",
           'req.headers["user-agent"]',
         ],
       },

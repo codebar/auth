@@ -17,15 +17,15 @@
 
 ## 2. Application output
 
-- [ ] 2.1 Add production-mode subprocess cases to `test/integration/http-boundaries.test.js`. Use `createApp` with a fake `auth.handler`. Capture stdout and stderr separately. Keep the synthetic query and referrer markers distinct.
+- [x] 2.1 Add production-mode subprocess cases to `test/integration/http-boundaries.test.js`. Use `createApp` with a fake `auth.handler`. Capture stdout and stderr separately. Keep the synthetic query and referrer markers distinct.
   - Return 302 to `/login?error=INVALID_TOKEN` from the handler. Send a verification request and then a `/login` request with `Referer`. Assert that the handler receives the original query and that the redirect is unchanged. Assert that the log contains both request paths.
   - Throw a fixed error with no request data from the handler. Send a verification request with markers in the query and `Referer`. Assert that the response is 500. Assert that the request record contains the path and status.
   - For both cases, assert that neither marker appears in stdout or stderr. Run `npx tap --disable-coverage test/integration/http-boundaries.test.js`. Make sure that the referrer assertion fails before the fix.
-- [ ] 2.2 Add `req.headers.referer` to the Pino redaction paths in `src/app/app.js`. Repeat the Tap command. Make sure that both new cases and the existing cookie, authorization, and user-agent assertions pass.
+- [x] 2.2 Add `req.headers.referer` to the Pino redaction paths in `src/app/app.js`. Repeat the Tap command. Make sure that both new cases and the existing cookie, authorization, and user-agent assertions pass.
 
 ## 3. Deployment and integration
 
-- [ ] 3.1 Document router redaction in `docs/heroku-setup.md` and `docs/deployment.md`. Make sure that the setup command enables `http-router-no-log-query` and that the deploy check reports its current state. Document how to use the access status and application logs after nginx HTTP error details stop.
+- [x] 3.1 Document router redaction in `docs/heroku-setup.md` and `docs/deployment.md`. Make sure that the setup command enables `http-router-no-log-query` and that the deploy check reports its current state. Document how to use the access status and application logs after nginx HTTP error details stop.
 - [ ] 3.2 Run the affected tests with coverage off. Run `npm run lint` and `npm run prettier:check`. Make sure that the nginx CI job also passes before merge.
 - [ ] 3.3 Before production rollout, run `heroku features --app codebar-auth-production --json`. If `http-router-no-log-query` is off, get explicit approval before you enable it. Run `heroku features:enable http-router-no-log-query --app codebar-auth-production` only after approval. Read the flag again after any change. Do not deploy unless it reads `enabled: true`.
 - [ ] 3.4 After deployment, check the raw archive and the indexed log store with synthetic requests. Use the operator's private log access instructions.
