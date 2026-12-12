@@ -17,11 +17,24 @@ updates:
     allow:
       - dependency-type: "direct"
     groups:
-      npm-deps:
+      better-auth:
+        patterns:
+          - "better-auth"
+          - "@better-auth/oauth-provider"
         update-types:
           - "minor"
           - "patch"
+      hono:
         patterns:
-          - "*"
+          - "hono"
+          - "@hono/node-server"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-tooling:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
     cooldown:
       default-days: 7
