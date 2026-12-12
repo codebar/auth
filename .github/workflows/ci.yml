@@ -75,7 +75,9 @@ jobs:
           ua='Mozilla/5.0 (X11; Linux x86_64)'
           base="http://127.0.0.1:$PORT"
 
-          docker run --rm -d --entrypoint nginx --name nginx-smoke --network host \
+          # Keep the stopped container so the final log collection can read it.
+          # The cleanup trap removes it.
+          docker run -d --entrypoint nginx --name nginx-smoke --network host \
             -v "$PWD/nginx-rendered.conf:/etc/nginx/nginx.conf:ro" \
             nginx:alpine -c /etc/nginx/nginx.conf
 
@@ -127,31 +129,15 @@ jobs:
             fail=1
           fi
 
-          # A later request carries a verification URL in Referer.
+          # A later request carries a verification URL in Referer. The route
+          # checks above already sent one /login request, so the final count of
+          # two 502 records proves this request reached the access log too.
           referrer="$base/api/auth/magic-link/verify?token=synthetic-nginx-referrer"
           code=$(curl -A "$ua" -s -o /dev/null -w '%{http_code}' -H "Referer: $referrer" "$base/login?probe=synthetic-nginx-other")
-          if [ "$code" == "404" ]; then
-            echo "FAIL: /login must not be edge-blocked, got 404"
+          if [ "$code" != "502" ]; then
+            echo "FAIL: referrer request expected 502, got $code"
             fail=1
           fi
-
-          # Collect both nginx streams before container teardown.
-          docker logs nginx-smoke > "$workdir/access-no-upstream.log" 2> "$workdir/error-no-upstream.log"
-          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 502 ' "$workdir/access-no-upstream.log"; then
-            echo "FAIL: missing 502 access record for the verification path"
-            fail=1
-          fi
-          if ! grep -Eq '"GET /login HTTP/1\.1" ' "$workdir/access-no-upstream.log"; then
-            echo "FAIL: missing path-only access record for /login"
-            fail=1
-          fi
-          for marker in synthetic-nginx-query synthetic-nginx-other synthetic-nginx-referrer; do
-            if grep -q "$marker" "$workdir/access-no-upstream.log" "$workdir/error-no-upstream.log"; then
-              echo "FAIL: nginx logs expose $marker"
-              grep -l "$marker" "$workdir/access-no-upstream.log" "$workdir/error-no-upstream.log" || true
-              fail=1
-            fi
-          done
 
           # Temporary upstream stub: it returns the request target as the body,
           # so the body proves nginx forwarded the original query unchanged.
@@ -197,15 +183,31 @@ jobs:
             fail=1
           fi
 
-          docker logs nginx-smoke > "$workdir/access-pass-through.log" 2> "$workdir/error-pass-through.log"
-          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 200 ' "$workdir/access-pass-through.log"; then
+          # Stop nginx gracefully, then collect both streams once. Every request
+          # has finished before this point, so the last access record is written.
+          if ! docker stop --time 15 nginx-smoke > /dev/null; then
+            echo "FAIL: nginx did not stop within the timeout"
+            fail=1
+          fi
+          docker logs nginx-smoke > "$workdir/access.log" 2> "$workdir/error.log"
+
+          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 502 ' "$workdir/access.log"; then
+            echo "FAIL: missing 502 access record for the verification path"
+            fail=1
+          fi
+          login_records=$(grep -Ec '"GET /login HTTP/1\.1" 502 ' "$workdir/access.log" || true)
+          if [ "$login_records" -lt 2 ]; then
+            echo "FAIL: expected two path-only 502 records for /login, found $login_records"
+            fail=1
+          fi
+          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 200 ' "$workdir/access.log"; then
             echo "FAIL: missing 200 access record for the pass-through request"
             fail=1
           fi
           for marker in synthetic-nginx-query synthetic-nginx-other synthetic-nginx-referrer; do
-            if grep -q "$marker" "$workdir/access-pass-through.log" "$workdir/error-pass-through.log"; then
-              echo "FAIL: nginx logs expose $marker after pass-through"
-              grep -l "$marker" "$workdir/access-pass-through.log" "$workdir/error-pass-through.log" || true
+            if grep -q "$marker" "$workdir/access.log" "$workdir/error.log"; then
+              echo "FAIL: nginx logs expose $marker"
+              grep -l "$marker" "$workdir/access.log" "$workdir/error.log" || true
               fail=1
             fi
           done
