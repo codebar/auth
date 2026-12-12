@@ -8,12 +8,12 @@
 
 ## 1. Nginx output
 
-- [ ] 1.1 Extend `nginx-edge-config` in `.github/workflows/ci.yml`. Use the rendered template and the existing `nginx:alpine` smoke container to test these cases:
+- [x] 1.1 Extend `nginx-edge-config` in `.github/workflows/ci.yml`. Use the rendered template and the existing `nginx:alpine` smoke container to test these cases:
   - With no upstream, send `GET /api/auth/magic-link/verify?token=synthetic-nginx-query&callbackURL=%2Fprofile`. Expect 502 and an access record with the method, path, protocol, and status. Assert that the request field has no query.
   - Send `GET /login?probe=synthetic-nginx-other` with a verification URL in `Referer`. Put `synthetic-nginx-referrer` in that URL. Expect a path-only access record for `/login`.
   - Collect both streams from `docker logs` before container teardown. Assert that none of the three markers appears. Run against the original template and make sure that the leak assertions fail.
-- [ ] 1.2 Update `config/nginx.conf.erb`. Write `auth_access` to stdout and set the HTTP error destination to `/dev/null`. Keep the main stderr destination. Run the rendered config syntax test and make sure that the smoke tests pass. Keep the existing route checks.
-- [ ] 1.3 Add a query pass-through case to the nginx smoke test. Run the container in host network mode on the Ubuntu runner. Start a temporary HTTP stub on loopback port 3001 after the no-upstream checks. Have it return the original request target as plain text. Make sure that the body matches `/api/auth/magic-link/verify?token=synthetic-nginx-query&callbackURL=%2Fprofile` exactly. Make sure that neither nginx stream contains the marker. Clean up the stub and the container on exit.
+- [x] 1.2 Update `config/nginx.conf.erb`. Write `auth_access` to stdout and set the HTTP error destination to `/dev/null`. Keep the main stderr destination. Run the rendered config syntax test and make sure that the smoke tests pass. Keep the existing route checks.
+- [x] 1.3 Add a query pass-through case to the nginx smoke test. Run the container in host network mode on the Ubuntu runner. Start a temporary HTTP stub on loopback port 3001 after the no-upstream checks. Have it return the original request target as plain text. Make sure that the body matches `/api/auth/magic-link/verify?token=synthetic-nginx-query&callbackURL=%2Fprofile` exactly. Make sure that neither nginx stream contains the marker. Clean up the stub and the container on exit.
 
 ## 2. Application output
 
