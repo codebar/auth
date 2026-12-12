@@ -26,7 +26,7 @@
 ## 3. Deployment and integration
 
 - [x] 3.1 Document router redaction in `docs/heroku-setup.md` and `docs/deployment.md`. Make sure that the setup command enables `http-router-no-log-query` and that the deploy check reports its current state. Document how to use the access status and application logs after nginx HTTP error details stop.
-- [ ] 3.2 Run the affected tests with coverage off. Run `npm run lint` and `npm run prettier:check`. Make sure that the nginx CI job also passes before merge.
+- [x] 3.2 Run the affected tests with coverage off. Run `npm run lint` and `npm run prettier:check`. Make sure that the nginx CI job also passes before merge.
 - [ ] 3.3 Before production rollout, run `heroku features --app codebar-auth-production --json`. If `http-router-no-log-query` is off, get explicit approval before you enable it. Run `heroku features:enable http-router-no-log-query --app codebar-auth-production` only after approval. Read the flag again after any change. Do not deploy unless it reads `enabled: true`.
 - [ ] 3.4 After deployment, check the raw archive and the indexed log store with synthetic requests. Use the operator's private log access instructions.
   - Record the UTC start time. Send a verification request with an invalid synthetic token. Send a separate follow-up request with another synthetic token in `Referer`. Record the method, path, status, and request time for each request. Use the request ID where the record provides it.
