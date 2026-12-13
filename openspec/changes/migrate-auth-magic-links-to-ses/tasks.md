@@ -90,7 +90,9 @@ Two pull requests, not one: the dual path lands first, the cleanup lands after t
 
   Result: `git grep -in sendgrid -- ':!openspec/changes'` returns nothing, and so does a search for `MAIL_TRANSPORT` outside the boot test, which still scrubs that variable from the inherited environment on purpose. `AGENTS.md`, both diagrams, the environment tables and `.envrc-dist` describe a single SES provider, with the three settings required in production.
 
-- [ ] 6.4 Keep this work on a branch that does not merge yet. Verification: the draft pull request exists, `main` still contains the dual path, and the branch name and the merge gate are recorded in the change.
+- [x] 6.4 Keep this work on a branch that does not merge yet. Verification: the draft pull request exists, `main` still contains the dual path, and the branch name and the merge gate are recorded in the change.
+
+  Result: the dual-path branch is `docs/ses-migration-change`, opened as draft PR #123 against `main`. The cleanup branch is `feat/ses-cleanup`, opened as draft PR #124 with #123 as its base. Merge gates: #123 waits for task 7.1 (the effective sender is confirmed) and 7.2 (credentials live and a preflight send delivered), because until then the switch has nothing to select. #124 waits for the soak result in 7.5 and for the recovery rehearsal in 7.6. `main` still contains only the pre-change code.
 
 ## 7. Deploy and cutover
 
