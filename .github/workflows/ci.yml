@@ -43,176 +43,24 @@ jobs:
     needs:
       - commitlint
     runs-on: ubuntu-latest
-    env:
-      PORT: 3000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Render ERB config
+        env:
+          PORT: 3000
         run: ruby -rerb -e 'File.write("nginx-rendered.conf", ERB.new(File.read("config/nginx.conf.erb")).result)'
 
       - name: Syntax check rendered config
         run: docker run --rm --entrypoint nginx -v "$PWD/nginx-rendered.conf:/etc/nginx/nginx.conf:ro" nginx:alpine -t -c /etc/nginx/nginx.conf
 
-      # limit_req allows burst 20 immediately; the matrix and log checks below
-      # stay under it. Host networking lets nginx proxy to a loopback stub.
+      - name: Install Bats
+        run: sudo apt-get update && sudo apt-get install -y bats
+
       - name: Smoke test edge routing, log redaction, and query pass-through
-        run: |
-          set -euo pipefail
-          workdir=$(mktemp -d)
-          stub_pid=""
-          cleanup() {
-            if [ -n "$stub_pid" ]; then
-              kill "$stub_pid" 2>/dev/null || true
-            fi
-            docker rm -f nginx-smoke > /dev/null 2>&1 || true
-            rm -rf "$workdir"
-          }
-          trap cleanup EXIT
-
-          ua='Mozilla/5.0 (X11; Linux x86_64)'
-          base="http://127.0.0.1:$PORT"
-
-          # Keep the stopped container so the final log collection can read it.
-          # The cleanup trap removes it.
-          docker run -d --entrypoint nginx --name nginx-smoke --network host \
-            -v "$PWD/nginx-rendered.conf:/etc/nginx/nginx.conf:ro" \
-            nginx:alpine -c /etc/nginx/nginx.conf
-
-          # Bounded readiness: fail instead of testing a container that never started.
-          ready=0
-          for i in $(seq 1 30); do
-            if curl -A "$ua" -s -o /dev/null "$base/"; then
-              ready=1
-              break
-            fi
-            sleep 0.5
-          done
-          if [ "$ready" != "1" ]; then
-            docker logs nginx-smoke > "$workdir/startup-stdout.log" 2> "$workdir/startup-stderr.log" || true
-            echo "FAIL: nginx did not become ready on port $PORT"
-            cat "$workdir/startup-stderr.log"
-            exit 1
-          fi
-
-          fail=0
-          # Scanner junk must 404 at the edge
-          for path in /.env /.env.local /.env.production /.git/config /key.pem /wp-login /backup /Dockerfile /__vite_rsc_findSourceMapURL /nested/whatever.conf; do
-            code=$(curl -A "$ua" -s -o /dev/null -w '%{http_code}' "$base$path")
-            if [ "$code" != "404" ]; then
-              echo "FAIL: $path expected 404, got $code"
-              fail=1
-            fi
-          done
-          # Legitimate paths must not be edge-blocked. There is no app
-          # upstream in this container, so anything other than an edge 404
-          # (typically 502) proves the request was passed through.
-          for path in /static/auth-client.js /static/codebar.css /login /health /api/auth/get-session /; do
-            code=$(curl -A "$ua" -s -o /dev/null -w '%{http_code}' "$base$path")
-            if [ "$code" == "404" ]; then
-              echo "FAIL: $path must not be edge-blocked, got 404"
-              fail=1
-            fi
-          done
-
-          # Let the rate-limit bucket refill before the log checks.
-          sleep 2
-
-          # Synthetic verification query with no upstream: nginx must keep an
-          # access record that shows the path and 502 without the query.
-          verify_target='/api/auth/magic-link/verify?token=synthetic-nginx-query&callbackURL=%2Fprofile'
-          code=$(curl -A "$ua" -s -o /dev/null -w '%{http_code}' "$base$verify_target")
-          if [ "$code" != "502" ]; then
-            echo "FAIL: upstream-down verification request expected 502, got $code"
-            fail=1
-          fi
-
-          # A later request carries a verification URL in Referer. The route
-          # checks above already sent one /login request, so the final count of
-          # two 502 records proves this request reached the access log too.
-          referrer="$base/api/auth/magic-link/verify?token=synthetic-nginx-referrer"
-          code=$(curl -A "$ua" -s -o /dev/null -w '%{http_code}' -H "Referer: $referrer" "$base/login?probe=synthetic-nginx-other")
-          if [ "$code" != "502" ]; then
-            echo "FAIL: referrer request expected 502, got $code"
-            fail=1
-          fi
-
-          # Temporary upstream stub: it returns the request target as the body,
-          # so the body proves nginx forwarded the original query unchanged.
-          cat > "$workdir/stub.rb" <<'RUBY'
-          require "socket"
-
-          port = Integer(ARGV.fetch(0))
-          server = TCPServer.new("127.0.0.1", port)
-          loop do
-            client = server.accept
-            request_line = client.gets.to_s
-            while (line = client.gets) && line != "\r\n"
-            end
-            target = request_line.split(" ")[1].to_s
-            client.write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: #{target.bytesize}\r\nConnection: close\r\n\r\n#{target}")
-            client.close
-          end
-          RUBY
-          ruby "$workdir/stub.rb" "$((PORT + 1))" > "$workdir/stub.log" 2>&1 &
-          stub_pid=$!
-
-          # Bounded readiness for the stub on the nginx upstream port.
-          stub_ready=0
-          for i in $(seq 1 30); do
-            probe=$(curl -s --max-time 2 "http://127.0.0.1:$((PORT + 1))/stub-ready" || true)
-            if [ "$probe" == "/stub-ready" ]; then
-              stub_ready=1
-              break
-            fi
-            sleep 0.5
-          done
-          if [ "$stub_ready" != "1" ]; then
-            echo "FAIL: stub did not become ready on port $((PORT + 1))"
-            cat "$workdir/stub.log"
-            exit 1
-          fi
-
-          # Let the rate-limit bucket refill after the stub readiness probe.
-          sleep 1
-          body=$(curl -A "$ua" -s "$base$verify_target")
-          if [ "$body" != "$verify_target" ]; then
-            echo "FAIL: original query did not reach the upstream unchanged"
-            fail=1
-          fi
-
-          # Stop nginx gracefully, then collect both streams once. Every request
-          # has finished before this point, so the last access record is written.
-          if ! docker stop --time 15 nginx-smoke > /dev/null; then
-            echo "FAIL: nginx did not stop within the timeout"
-            fail=1
-          fi
-          docker logs nginx-smoke > "$workdir/access.log" 2> "$workdir/error.log"
-
-          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 502 ' "$workdir/access.log"; then
-            echo "FAIL: missing 502 access record for the verification path"
-            fail=1
-          fi
-          login_records=$(grep -Ec '"GET /login HTTP/1\.1" 502 ' "$workdir/access.log" || true)
-          if [ "$login_records" -lt 2 ]; then
-            echo "FAIL: expected two path-only 502 records for /login, found $login_records"
-            fail=1
-          fi
-          if ! grep -Eq '"GET /api/auth/magic-link/verify HTTP/1\.1" 200 ' "$workdir/access.log"; then
-            echo "FAIL: missing 200 access record for the pass-through request"
-            fail=1
-          fi
-          for marker in synthetic-nginx-query synthetic-nginx-other synthetic-nginx-referrer; do
-            if grep -q "$marker" "$workdir/access.log" "$workdir/error.log"; then
-              echo "FAIL: nginx logs expose $marker"
-              grep -l "$marker" "$workdir/access.log" "$workdir/error.log" || true
-              fail=1
-            fi
-          done
-
-          exit $fail
+        run: bats test/ci/nginx-edge-smoke.bats
 
   check-workflows:
     permissions:
