@@ -195,6 +195,7 @@ src/
 │   ├── db/           # Planner OAuth client seeding
 │   └── demo/         # Demo application showing auth integration
 ├── auth/             # GitHub provider and ID token claim helpers
+├── mail/             # Transport selection, SES command builder and the magic-link sender
 └── dev/              # Dev-only magic link capture
 static/
 └── auth-client.js    # Browser-side auth client
@@ -219,9 +220,9 @@ static/
 **Authentication Flows:**
 The app supports three ways to authenticate:
 
-- GitHub OAuth (auth.js:36-49), with `getUserInfo` resolving the primary verified email
-- Magic links (auth.js:91-138), logged to the console outside production and sent through SendGrid in production
-- OAuth 2.1 provider for the planner (auth.js:80-90), issuing ID tokens with a `github_id` claim
+- GitHub OAuth (`src/auth/github-provider.js`), with `getUserInfo` resolving the primary verified email
+- Magic links (`src/mail/magic-link-sender.js`), logged to the console outside production and, in production, sent through SendGrid by default or through Amazon SES when `MAIL_TRANSPORT=ses`
+- OAuth 2.1 provider for the planner (auth.js), issuing ID tokens with a `github_id` claim
 
 **Database:**
 
@@ -242,9 +243,15 @@ The app supports three ways to authenticate:
 - `CODEBAR_AUTH_URL` - Public base URL of this service (default: `http://localhost:3001`)
 - `PLANNER_URL` - Planner base URL (default: `http://localhost:3000`)
 - `PLANNER_REDIRECT_URIS` - Comma-separated callback URLs allowed for the planner client
-- `SENDGRID_API_KEY` - SendGrid key used to send magic links in production
-- `MAGIC_LINK_FROM_EMAIL` - Sender address (default: `auth-noreply@codebar.io`)
+- `MAIL_TRANSPORT` - Mail provider: `sendgrid` (default) or `ses`. Values are trimmed and lowercased; anything else refuses the boot
+- `SENDGRID_API_KEY` - SendGrid key, used while the transport is `sendgrid`. A missing key fails at send time, not at boot
+- `SES_REGION` - SES region; must be `eu-west-1`
+- `SES_ACCESS_KEY_ID` - SES access key for the mail-sending IAM user
+- `SES_SECRET_ACCESS_KEY` - SES secret access key
+- `MAGIC_LINK_FROM_EMAIL` - Sender address (default: `auth-noreply@codebar.io`). The SES policy must permit this exact address
 - `AUTH_TEST_PG_*` - Host, port, database, user and password for the test PostgreSQL instance
+
+The three `SES_*` variables are required in production when `MAIL_TRANSPORT=ses`, and the app refuses to start without them. The mail check and the production send branch both key off `NODE_ENV=production`, so set that on the app. Outside production, links are captured locally whatever these variables hold.
 
 **Allowed Redirects:**
 
@@ -254,7 +261,7 @@ The app supports three ways to authenticate:
 
 **Session Configuration:**
 
-- 7-day expiration and a 24-hour update interval (auth.js:61-64)
+- 7-day expiration and a 24-hour update interval (src/auth.js)
 
 ### Demo Application
 
@@ -262,12 +269,12 @@ A separate demo app is mounted at `/demo` to demonstrate cross-application authe
 
 ### Admin UI
 
-Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js:139.
+Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js.
 
 ## Development Notes
 
 **Magic Links:**
-Outside production, magic link URLs are logged to the console and captured in `src/dev/magic-links.js`. The dev-only `/api/test/magic-links` route returns them, and only answers requests from loopback. In production they are sent through SendGrid.
+Outside production, magic link URLs are logged to the console and captured in `src/dev/magic-links.js`. The dev-only `/api/test/magic-links` route returns them, and only answers requests from loopback. In production they are sent through SendGrid by default, or through Amazon SES when `MAIL_TRANSPORT=ses`.
 
 **Graceful Shutdown:**
-The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js:28-57).
+The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js).

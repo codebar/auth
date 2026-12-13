@@ -57,7 +57,7 @@ graph TB
 
     subgraph External["External"]
         GH[GitHub OAuth API]
-        SG[SendGrid]
+        SG["SendGrid or SES"]
     end
 
     U -- "/auth/codebar" --> R
@@ -133,7 +133,7 @@ sequenceDiagram
     actor User
     participant Planner as Planner (codebar.io)
     participant Auth as Auth App (auth.codebar.io)
-    participant Email as SendGrid
+    participant Email as SendGrid or SES
 
     Note over User,Planner: User visits /auth/codebar
     User->>Planner: GET /auth/codebar
@@ -217,14 +217,19 @@ via the `heroku/main` branch.
 
 **Auth app:**
 
-| Variable                | Purpose                                               |
-| ----------------------- | ----------------------------------------------------- |
-| `DATABASE_URL`          | PostgreSQL connection string                          |
-| `GITHUB_CLIENT_ID`      | GitHub OAuth app client ID                            |
-| `GITHUB_CLIENT_SECRET`  | GitHub OAuth app client secret                        |
-| `SENDGRID_API_KEY`      | API key for magic link email delivery                 |
-| `PLANNER_REDIRECT_URIS` | Comma-separated list of allowed callback URIs         |
-| `CODEBAR_AUTH_URL`      | Self-referential base URL (`https://auth.codebar.io`) |
+| Variable                | Purpose                                                                  |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`          | PostgreSQL connection string                                             |
+| `GITHUB_CLIENT_ID`      | GitHub OAuth app client ID                                               |
+| `GITHUB_CLIENT_SECRET`  | GitHub OAuth app client secret                                           |
+| `MAIL_TRANSPORT`        | `sendgrid` (default) or `ses`                                            |
+| `SENDGRID_API_KEY`      | SendGrid key, used while the transport is `sendgrid`                     |
+| `SES_REGION`            | SES region, `eu-west-1`; required for SES                                |
+| `SES_ACCESS_KEY_ID`     | SES access key; required for SES                                         |
+| `SES_SECRET_ACCESS_KEY` | SES secret key; required for SES                                         |
+| `MAGIC_LINK_FROM_EMAIL` | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |
+| `PLANNER_REDIRECT_URIS` | Comma-separated list of allowed callback URIs                            |
+| `CODEBAR_AUTH_URL`      | Self-referential base URL (`https://auth.codebar.io`)                    |
 
 **Planner app:**
 

@@ -5,7 +5,11 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { getMigrations } from "better-auth/db/migration";
 import { seedPlannerClient } from "../../src/app/db/seed-client.js";
 import { getGithubAccountId } from "../../src/auth/id-token-claims.js";
-import { AUTH_DEFAULT_PORT, PLANNER_DEFAULT_PORT } from "../../src/config.js";
+import {
+  AUTH_DEFAULT_PORT,
+  MAGIC_LINK_EXPIRES_IN,
+  PLANNER_DEFAULT_PORT,
+} from "../../src/config.js";
 
 /**
  * Parse DATABASE_URL into a pool config, falling back to defaults on failure
@@ -119,6 +123,7 @@ export async function getTestInstance(t) {
         },
       }),
       magicLink({
+        expiresIn: MAGIC_LINK_EXPIRES_IN,
         sendMagicLink: async ({ email, token, url }) => {
           magicLinksStore.push({ email, token, url });
         },
@@ -215,9 +220,22 @@ export async function magicLinkVerifyHeaders(auth, magicLinksStore, email) {
     throw new Error(`No magic link found for ${email}`);
   }
 
+  const verified = await verifyMagicLink(auth, magicLink.token, callbackURL);
+  return verified.headers;
+}
+
+/**
+ * Redeem a magic-link token and return its headers, normalising both shapes
+ * Better Auth uses: resolved headers, or headers attached to the redirect.
+ * @param {Object} auth - Better Auth instance
+ * @param {string} token - Token from the captured magic link
+ * @param {string} [callbackURL] - Destination after verification
+ * @returns {Promise<{headers: Headers|Array, error?: Object}>}
+ */
+export async function verifyMagicLink(auth, token, callbackURL) {
   try {
     const result = await auth.api.magicLinkVerify({
-      query: { token: magicLink.token, callbackURL },
+      query: { token, callbackURL },
       headers: new Headers(),
       returnHeaders: true,
     });
@@ -226,7 +244,7 @@ export async function magicLinkVerifyHeaders(auth, magicLinksStore, email) {
       throw new Error("No headers returned from magic link verification");
     }
 
-    return result.headers;
+    return { headers: result.headers };
   } catch (error) {
     if (error.statusCode !== 302) throw error;
     if (!error.headers) {
@@ -234,7 +252,7 @@ export async function magicLinkVerifyHeaders(auth, magicLinksStore, email) {
         cause: error,
       });
     }
-    return error.headers;
+    return { headers: error.headers, error };
   }
 }
 

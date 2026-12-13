@@ -1,4 +1,8 @@
 export const AUTH_DEFAULT_PORT = 3001;
+
+// Magic-link lifetime in seconds. The email copy derives from it, so the
+// sentence and the stored expiry cannot drift apart.
+export const MAGIC_LINK_EXPIRES_IN = 300;
 export const PLANNER_DEFAULT_PORT = 3000;
 
 // There is no staging auth app — the production auth app (auth.codebar.io)
