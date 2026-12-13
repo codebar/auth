@@ -57,7 +57,7 @@ graph TB
 
     subgraph External["External"]
         GH[GitHub OAuth API]
-        SG["SendGrid or SES"]
+        SG["Amazon SES"]
     end
 
     U -- "/auth/codebar" --> R
@@ -133,7 +133,7 @@ sequenceDiagram
     actor User
     participant Planner as Planner (codebar.io)
     participant Auth as Auth App (auth.codebar.io)
-    participant Email as SendGrid or SES
+    participant Email as Amazon SES
 
     Note over User,Planner: User visits /auth/codebar
     User->>Planner: GET /auth/codebar
@@ -222,13 +222,13 @@ via the `heroku/main` branch.
 | `DATABASE_URL`          | PostgreSQL connection string                                             |
 | `GITHUB_CLIENT_ID`      | GitHub OAuth app client ID                                               |
 | `GITHUB_CLIENT_SECRET`  | GitHub OAuth app client secret                                           |
-| `MAIL_TRANSPORT`        | `sendgrid` (default) or `ses`                                            |
-| `SENDGRID_API_KEY`      | SendGrid key, used while the transport is `sendgrid`                     |
-| `SES_REGION`            | SES region, `eu-west-1`; required for SES                                |
-| `SES_ACCESS_KEY_ID`     | SES access key; required for SES                                         |
-| `SES_SECRET_ACCESS_KEY` | SES secret key; required for SES                                         |
+| `SES_REGION`            | SES region, `eu-west-1`; required in production                          |
+| `SES_ACCESS_KEY_ID`     | SES access key; required in production                                   |
+| `SES_SECRET_ACCESS_KEY` | SES secret key; required in production                                   |
 | `MAGIC_LINK_FROM_EMAIL` | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |
+| `PLANNER_URL`           | Planner base URL                                                         |
 | `PLANNER_REDIRECT_URIS` | Comma-separated list of allowed callback URIs                            |
+| `NODE_ENV`              | `production` in production; gates the mail check and send branch         |
 | `CODEBAR_AUTH_URL`      | Self-referential base URL (`https://auth.codebar.io`)                    |
 
 **Planner app:**
