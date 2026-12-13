@@ -1,7 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app/app.js";
 import { assertMailConfiguration } from "./mail/config.js";
-import { mailTransport } from "./mail/mail-transport.js";
 import appConfig from "./config.js";
 import { auth, db } from "./auth.js";
 
@@ -26,7 +25,6 @@ if (!githubId || !githubSecret) {
 try {
   assertMailConfiguration({
     isProduction: appConfig.isProduction,
-    transport: mailTransport(),
     ses: {
       region: process.env.SES_REGION,
       accessKeyId: process.env.SES_ACCESS_KEY_ID,
