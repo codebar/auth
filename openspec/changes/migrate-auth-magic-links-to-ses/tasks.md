@@ -46,7 +46,7 @@ Two pull requests, not one: the dual path lands first, the cleanup lands after t
 
 - [x] 3.3 Call `assertMailConfiguration` from `src/index.js` before `createApp`. Verification: `NODE_ENV=production BETTER_AUTH_SECRET=<32+ chars> MAIL_TRANSPORT=nonsense node --input-type=module -e "await import('./src/auth.js')"` exits 0, so the release path through `scripts/migrate.js` stays independent of mail configuration while the web path refuses to start. The secret is required because Better Auth rejects its default in production; that predates this change.
 
-  Result: the check runs after the GitHub guard and before `createApp`. Startup failures are collected, printed and set `process.exitCode`, so an asynchronous pipe write is not lost by an immediate `process.exit`. Both transport cases import `src/auth.js` and exit 0 with a synthetic secret, and the boot test now pins that import path.
+  Result: the check runs after the GitHub guard and before `createApp`. Startup failures are collected into one guard that writes them with `writeSync` and exits, so a piped message cannot be lost, and the server startup stays at top level with no `else`. Both transport cases import `src/auth.js` and exit 0 with a synthetic secret, and the boot test now pins that import path.
 
 - [x] 3.4 Add `test/integration/mail-boot.test.js`: a child process with `NODE_ENV=production` set before import, fake GitHub values, a synthetic auth secret, inherited mail variables cleared, and an isolated port. Verification: each negative case exits non-zero with a mail-specific diagnostic and opens no listener, the SendGrid phase starts without SES settings, and valid SES settings start; every child is torn down and no case queries the database.
 
