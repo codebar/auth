@@ -1,7 +1,7 @@
 import { magicLinkBody } from "../app/utils/magic-link-email.js";
 
 // Build the SES v2 SendEmail input for a magic-link email. The message bodies
-// come from the shared builder, so both transports deliver identical content.
+// come from the shared builder, so the SES message matches the documented copy.
 // Tracking is disabled explicitly: a configuration set or account setting could
 // otherwise rewrite the sign-in link after SES accepts it.
 export const buildSesSendEmailInput = ({ email, url, fromEmail, subject }) => {

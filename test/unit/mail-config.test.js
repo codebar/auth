@@ -9,31 +9,14 @@ const complete = {
 
 test("outside production no SES setting is required", async (t) => {
   t.doesNotThrow(
-    () =>
-      assertMailConfiguration({
-        isProduction: false,
-        transport: "ses",
-        ses: {},
-      }),
+    () => assertMailConfiguration({ isProduction: false, ses: {} }),
     "development and test runs capture links locally",
   );
 });
 
-test("the SendGrid phase needs no SES settings", async (t) => {
-  t.doesNotThrow(
-    () =>
-      assertMailConfiguration({
-        isProduction: true,
-        transport: "sendgrid",
-        ses: {},
-      }),
-    "the rollout deploy changes no behaviour",
-  );
-});
-
-test("the SES phase names every missing setting in one error", async (t) => {
+test("production names every missing setting in one error", async (t) => {
   const error = t.throws(() =>
-    assertMailConfiguration({ isProduction: true, transport: "ses", ses: {} }),
+    assertMailConfiguration({ isProduction: true, ses: {} }),
   );
 
   t.match(error.message, /SES_REGION is not set/, "region");
@@ -45,7 +28,6 @@ test("a single missing setting is named on its own", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({
       isProduction: true,
-      transport: "ses",
       ses: { ...complete, secretAccessKey: undefined },
     }),
   );
@@ -62,7 +44,6 @@ test("a region other than eu-west-1 is refused", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({
       isProduction: true,
-      transport: "ses",
       ses: { ...complete, region: "us-east-1" },
     }),
   );
@@ -70,41 +51,10 @@ test("a region other than eu-west-1 is refused", async (t) => {
   t.match(error.message, /SES_REGION must be eu-west-1, got us-east-1/);
 });
 
-test("the error never prints a value it must keep secret", async (t) => {
-  const error = t.throws(() =>
-    assertMailConfiguration({
-      isProduction: true,
-      transport: "ses",
-      ses: {
-        ...complete,
-        accessKeyId: "AKIDSECRETVALUE",
-        secretAccessKey: undefined,
-      },
-    }),
-  );
-
-  t.notMatch(
-    error.message,
-    /AKIDSECRETVALUE/,
-    "access key value stays out of the message",
-  );
-});
-
-test("a complete configuration passes", async (t) => {
-  t.doesNotThrow(() =>
-    assertMailConfiguration({
-      isProduction: true,
-      transport: "ses",
-      ses: complete,
-    }),
-  );
-});
-
 test("a padded credential is refused before the first send", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({
       isProduction: true,
-      transport: "ses",
       ses: { ...complete, secretAccessKey: "test-secret\n" },
     }),
   );
@@ -119,7 +69,6 @@ test("empty strings count as missing", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({
       isProduction: true,
-      transport: "ses",
       ses: { region: "", accessKeyId: "", secretAccessKey: "" },
     }),
   );
@@ -131,7 +80,7 @@ test("empty strings count as missing", async (t) => {
 
 test("the default ses object is tolerated", async (t) => {
   t.throws(
-    () => assertMailConfiguration({ isProduction: true, transport: "ses" }),
+    () => assertMailConfiguration({ isProduction: true }),
     /SES_REGION is not set/,
     "a caller that passes nothing gets the full list",
   );
@@ -141,7 +90,6 @@ test("no secret value reaches the message", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({
       isProduction: true,
-      transport: "ses",
       ses: {
         ...complete,
         accessKeyId: "AKIDSECRETVALUE",
@@ -152,4 +100,10 @@ test("no secret value reaches the message", async (t) => {
 
   t.notMatch(error.message, /AKIDSECRETVALUE/, "access key value");
   t.notMatch(error.message, /test-secret/, "secret value");
+});
+
+test("a complete configuration passes", async (t) => {
+  t.doesNotThrow(() =>
+    assertMailConfiguration({ isProduction: true, ses: complete }),
+  );
 });

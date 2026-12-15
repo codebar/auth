@@ -23,6 +23,14 @@ heroku addons:create heroku-postgresql:essential-0 --as DATABASE -a codebar-auth
 heroku config:set GITHUB_CLIENT_ID=your_client_id -a codebar-auth-production
 heroku config:set GITHUB_CLIENT_SECRET=your_client_secret -a codebar-auth-production
 
+# Set the SES credentials. The app refuses to start in production without them.
+heroku config:set SES_REGION=eu-west-1 -a codebar-auth-production
+heroku config:set SES_ACCESS_KEY_ID=your_access_key_id -a codebar-auth-production
+heroku config:set SES_SECRET_ACCESS_KEY=your_secret_access_key -a codebar-auth-production
+
+# Optional: a different sender, which the SES policy must permit
+# heroku config:set MAGIC_LINK_FROM_EMAIL=auth-noreply@codebar.io -a codebar-auth-production
+
 # Scale dyno (run after first deploy — requires Procfile to be registered)
 heroku ps:scale web=1:basic -a codebar-auth-production
 ```
@@ -60,21 +68,21 @@ After deploying, update your GitHub OAuth app settings:
 
 ## Environment Variables
 
-| Variable                 | Source                    | Description                                                              |
-| ------------------------ | ------------------------- | ------------------------------------------------------------------------ |
-| `DATABASE_URL`           | Auto-provisioned          | PostgreSQL connection string                                             |
-| `GITHUB_CLIENT_ID`       | Required                  | GitHub OAuth client ID                                                   |
-| `GITHUB_CLIENT_SECRET`   | Required                  | GitHub OAuth client secret                                               |
-| `BETTER_AUTH_SECRET`     | Auto-generated            | Session encryption key                                                   |
-| `CODEBAR_AUTH_URL`       | Auto-set                  | Application base URL                                                     |
-| `MAIL_TRANSPORT`         | Required for SES          | `sendgrid` (default) or `ses`                                            |
-| `SENDGRID_API_KEY`       | While SendGrid is default | SendGrid key; a missing key fails at send time, not at boot              |
-| `SES_REGION`             | With `MAIL_TRANSPORT=ses` | Must be `eu-west-1`                                                      |
-| `SES_ACCESS_KEY_ID`      | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user key                                                |
-| `SES_SECRET_ACCESS_KEY`  | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user secret                                             |
-| `MAGIC_LINK_FROM_EMAIL`  | Optional                  | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |
-| `PORT`                   | Heroku                    | Dyno port                                                                |
-| `HEROKU_RELEASE_VERSION` | runtime-dyno-metadata     | Static asset cache-busting version                                       |
+| Variable                 | Source                | Description                                                              |
+| ------------------------ | --------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`           | Auto-provisioned      | PostgreSQL connection string                                             |
+| `GITHUB_CLIENT_ID`       | Required              | GitHub OAuth client ID                                                   |
+| `GITHUB_CLIENT_SECRET`   | Required              | GitHub OAuth client secret                                               |
+| `BETTER_AUTH_SECRET`     | Auto-generated        | Session encryption key                                                   |
+| `CODEBAR_AUTH_URL`       | Auto-set              | Application base URL                                                     |
+| `SES_REGION`             | Required              | Must be `eu-west-1`                                                      |
+| `SES_ACCESS_KEY_ID`      | Required              | Mail-sending IAM user key                                                |
+| `SES_SECRET_ACCESS_KEY`  | Required              | Mail-sending IAM user secret                                             |
+| `MAGIC_LINK_FROM_EMAIL`  | Optional              | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |
+| `PLANNER_REDIRECT_URIS`  | Required              | Comma-separated allowed planner callback URLs                            |
+| `NODE_ENV`               | Node buildpack        | `production`; the mail check and send branch depend on it                |
+| `PORT`                   | Heroku                | Dyno port                                                                |
+| `HEROKU_RELEASE_VERSION` | runtime-dyno-metadata | Static asset cache-busting version                                       |
 
 ## Files
 

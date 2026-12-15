@@ -7,9 +7,8 @@ export AUTH_TEST_PG_USER=auth
 export AUTH_TEST_PG_PASSWORD=auth
 export AUTH_TEST_PG_DB=test
 
-# Magic-link email. Leave MAIL_TRANSPORT unset to use SendGrid.
+# Magic-link email for production runs.
 # Local and test runs capture links instead of sending, whatever these hold.
-# export MAIL_TRANSPORT=ses
 # export SES_REGION=eu-west-1
 # export SES_ACCESS_KEY_ID=
 # export SES_SECRET_ACCESS_KEY=
