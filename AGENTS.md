@@ -254,7 +254,7 @@ The app supports three ways to authenticate:
 
 **Session Configuration:**
 
-- 7-day expiration and a 24-hour update interval (auth.js:61-64)
+- 7-day expiration and a 24-hour update interval (src/auth.js)
 
 ### Demo Application
 
@@ -262,7 +262,7 @@ A separate demo app is mounted at `/demo` to demonstrate cross-application authe
 
 ### Admin UI
 
-Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js:139.
+Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js.
 
 ## Development Notes
 
@@ -270,4 +270,4 @@ Basic admin interface at `/admin` for user management (list users, update roles)
 Outside production, magic link URLs are logged to the console and captured in `src/dev/magic-links.js`. The dev-only `/api/test/magic-links` route returns them, and only answers requests from loopback. In production they are sent through SendGrid.
 
 **Graceful Shutdown:**
-The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js:28-57).
+The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js).
