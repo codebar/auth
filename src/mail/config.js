@@ -14,18 +14,12 @@ export const assertMailConfiguration = ({
   const problems = [];
   const value = (raw) => (typeof raw === "string" ? raw : "");
   for (const [name, raw] of [
-    ["SES_REGION", ses.region],
     ["SES_ACCESS_KEY_ID", ses.accessKeyId],
     ["SES_SECRET_ACCESS_KEY", ses.secretAccessKey],
   ]) {
     if (value(raw) !== value(raw).trim()) {
       problems.push(`${name} has leading or trailing whitespace`);
     }
-  }
-  if (!ses.region) {
-    problems.push("SES_REGION is not set");
-  } else if (ses.region !== SES_REGION) {
-    problems.push(`SES_REGION must be ${SES_REGION}, got ${ses.region}`);
   }
   if (!ses.accessKeyId) problems.push("SES_ACCESS_KEY_ID is not set");
   if (!ses.secretAccessKey) problems.push("SES_SECRET_ACCESS_KEY is not set");

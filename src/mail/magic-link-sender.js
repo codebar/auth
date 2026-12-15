@@ -2,6 +2,7 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { buildMagicLinkPayload } from "../app/utils/magic-link-email.js";
 import { devMagicLinks } from "../dev/magic-links.js";
 import { mailTransport } from "./mail-transport.js";
+import { SES_REGION } from "./config.js";
 import { buildSesSendEmailInput } from "./ses-email.js";
 
 const SENDGRID_URL = "https://api.sendgrid.com/v3/mail/send";
@@ -74,7 +75,7 @@ export const createMagicLinkSender = ({
   const ses = () => {
     if (!sesClient) {
       sesClient = sesClientFactory({
-        region: env.SES_REGION,
+        region: SES_REGION,
         credentials: {
           accessKeyId: env.SES_ACCESS_KEY_ID,
           secretAccessKey: env.SES_SECRET_ACCESS_KEY,

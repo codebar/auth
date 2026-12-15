@@ -28,7 +28,6 @@ try {
     isProduction: appConfig.isProduction,
     transport: mailTransport(),
     ses: {
-      region: process.env.SES_REGION,
       accessKeyId: process.env.SES_ACCESS_KEY_ID,
       secretAccessKey: process.env.SES_SECRET_ACCESS_KEY,
     },

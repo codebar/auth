@@ -14,7 +14,6 @@ const session = {
 const productionEnv = (overrides = {}) => ({
   NODE_ENV: "production",
   MAIL_TRANSPORT: "ses",
-  SES_REGION: "eu-west-1",
   SES_ACCESS_KEY_ID: "AKIDTEST",
   SES_SECRET_ACCESS_KEY: "test-secret",
   ...overrides,

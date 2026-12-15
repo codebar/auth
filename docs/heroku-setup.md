@@ -69,7 +69,6 @@ After deploying, update your GitHub OAuth app settings:
 | `CODEBAR_AUTH_URL`       | Auto-set                  | Application base URL                                                     |
 | `MAIL_TRANSPORT`         | Required for SES          | `sendgrid` (default) or `ses`                                            |
 | `SENDGRID_API_KEY`       | While SendGrid is default | SendGrid key; a missing key fails at send time, not at boot              |
-| `SES_REGION`             | With `MAIL_TRANSPORT=ses` | Must be `eu-west-1`                                                      |
 | `SES_ACCESS_KEY_ID`      | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user key                                                |
 | `SES_SECRET_ACCESS_KEY`  | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user secret                                             |
 | `MAGIC_LINK_FROM_EMAIL`  | Optional                  | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |

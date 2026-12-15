@@ -245,13 +245,12 @@ The app supports three ways to authenticate:
 - `PLANNER_REDIRECT_URIS` - Comma-separated callback URLs allowed for the planner client
 - `MAIL_TRANSPORT` - Mail provider: `sendgrid` (default) or `ses`. Values are trimmed and lowercased; anything else refuses the boot
 - `SENDGRID_API_KEY` - SendGrid key, used while the transport is `sendgrid`. A missing key fails at send time, not at boot
-- `SES_REGION` - SES region; must be `eu-west-1`
 - `SES_ACCESS_KEY_ID` - SES access key for the mail-sending IAM user
 - `SES_SECRET_ACCESS_KEY` - SES secret access key
 - `MAGIC_LINK_FROM_EMAIL` - Sender address (default: `auth-noreply@codebar.io`). The SES policy must permit this exact address
 - `AUTH_TEST_PG_*` - Host, port, database, user and password for the test PostgreSQL instance
 
-The three `SES_*` variables are required in production when `MAIL_TRANSPORT=ses`, and the app refuses to start without them. The mail check and the production send branch both key off `NODE_ENV=production`, so set that on the app. Outside production, links are captured locally whatever these variables hold.
+The two `SES_*` credentials are required in production when `MAIL_TRANSPORT=ses`; the region is fixed in code at `eu-west-1`, and the app refuses to start without them. The mail check and the production send branch both key off `NODE_ENV=production`, so set that on the app. Outside production, links are captured locally whatever these variables hold.
 
 **Allowed Redirects:**
 

@@ -2,19 +2,17 @@ import { test } from "tap";
 import { assertMailConfiguration, SES_REGION } from "../../src/mail/config.js";
 
 const complete = {
-  region: SES_REGION,
   accessKeyId: "AKIDTEST",
   secretAccessKey: "test-secret",
 };
 
+test("the region is a constant, not configuration", async (t) => {
+  t.equal(SES_REGION, "eu-west-1", "the shipped region");
+});
+
 test("outside production no SES setting is required", async (t) => {
   t.doesNotThrow(
-    () =>
-      assertMailConfiguration({
-        isProduction: false,
-        transport: "ses",
-        ses: {},
-      }),
+    () => assertMailConfiguration({ isProduction: false, ses: {} }),
     "development and test runs capture links locally",
   );
 });
@@ -31,14 +29,14 @@ test("the SendGrid phase needs no SES settings", async (t) => {
   );
 });
 
-test("the SES phase names every missing setting in one error", async (t) => {
+test("production names every missing setting in one error", async (t) => {
   const error = t.throws(() =>
     assertMailConfiguration({ isProduction: true, transport: "ses", ses: {} }),
   );
 
-  t.match(error.message, /SES_REGION is not set/, "region");
   t.match(error.message, /SES_ACCESS_KEY_ID is not set/, "access key");
   t.match(error.message, /SES_SECRET_ACCESS_KEY is not set/, "secret");
+  t.notMatch(error.message, /SES_REGION/, "the region is not a setting");
 });
 
 test("a single missing setting is named on its own", async (t) => {
@@ -53,50 +51,8 @@ test("a single missing setting is named on its own", async (t) => {
   t.match(error.message, /SES_SECRET_ACCESS_KEY is not set/);
   t.notMatch(
     error.message,
-    /SES_REGION is not set/,
+    /SES_ACCESS_KEY_ID is not set/,
     "the present setting is not reported",
-  );
-});
-
-test("a region other than eu-west-1 is refused", async (t) => {
-  const error = t.throws(() =>
-    assertMailConfiguration({
-      isProduction: true,
-      transport: "ses",
-      ses: { ...complete, region: "us-east-1" },
-    }),
-  );
-
-  t.match(error.message, /SES_REGION must be eu-west-1, got us-east-1/);
-});
-
-test("the error never prints a value it must keep secret", async (t) => {
-  const error = t.throws(() =>
-    assertMailConfiguration({
-      isProduction: true,
-      transport: "ses",
-      ses: {
-        ...complete,
-        accessKeyId: "AKIDSECRETVALUE",
-        secretAccessKey: undefined,
-      },
-    }),
-  );
-
-  t.notMatch(
-    error.message,
-    /AKIDSECRETVALUE/,
-    "access key value stays out of the message",
-  );
-});
-
-test("a complete configuration passes", async (t) => {
-  t.doesNotThrow(() =>
-    assertMailConfiguration({
-      isProduction: true,
-      transport: "ses",
-      ses: complete,
-    }),
   );
 });
 
@@ -120,11 +76,10 @@ test("empty strings count as missing", async (t) => {
     assertMailConfiguration({
       isProduction: true,
       transport: "ses",
-      ses: { region: "", accessKeyId: "", secretAccessKey: "" },
+      ses: { accessKeyId: "", secretAccessKey: "" },
     }),
   );
 
-  t.match(error.message, /SES_REGION is not set/);
   t.match(error.message, /SES_ACCESS_KEY_ID is not set/);
   t.match(error.message, /SES_SECRET_ACCESS_KEY is not set/);
 });
@@ -132,7 +87,7 @@ test("empty strings count as missing", async (t) => {
 test("the default ses object is tolerated", async (t) => {
   t.throws(
     () => assertMailConfiguration({ isProduction: true, transport: "ses" }),
-    /SES_REGION is not set/,
+    /SES_ACCESS_KEY_ID is not set/,
     "a caller that passes nothing gets the full list",
   );
 });
@@ -152,4 +107,14 @@ test("no secret value reaches the message", async (t) => {
 
   t.notMatch(error.message, /AKIDSECRETVALUE/, "access key value");
   t.notMatch(error.message, /test-secret/, "secret value");
+});
+
+test("a complete configuration passes", async (t) => {
+  t.doesNotThrow(() =>
+    assertMailConfiguration({
+      isProduction: true,
+      transport: "ses",
+      ses: complete,
+    }),
+  );
 });

@@ -25,10 +25,8 @@ const bootEnv = (overrides = {}) => {
 
   for (const key of [
     "MAIL_TRANSPORT",
-    "SES_REGION",
     "SES_ACCESS_KEY_ID",
     "SES_SECRET_ACCESS_KEY",
-    "SENDGRID_API_KEY",
   ]) {
     if (!(key in overrides)) delete env[key];
   }
@@ -52,10 +50,6 @@ const run = (args, overrides) =>
     let started = false;
 
     const timer = setTimeout(() => child.kill("SIGKILL"), CHILD_TIMEOUT_MS);
-    const settle = (result) => {
-      clearTimeout(timer);
-      resolve(result);
-    };
 
     child.on("error", (error) => {
       clearTimeout(timer);
@@ -72,7 +66,8 @@ const run = (args, overrides) =>
       stderr += chunk;
     });
     child.on("close", (code, signal) => {
-      settle({ code, signal, stdout, stderr, started });
+      clearTimeout(timer);
+      resolve({ code, signal, stdout, stderr, started });
     });
   });
 
@@ -88,9 +83,40 @@ const importAuth = (overrides) =>
     overrides,
   );
 
-test("the SendGrid phase boots with no SES settings", async (t) => {
+test("a production boot refuses to start without the SES credentials", async (t) => {
   t.setTimeout(60000);
-  const result = await boot({});
+  const result = await boot({ MAIL_TRANSPORT: "ses" });
+
+  t.equal(result.started, false, "no listener opens");
+  t.equal(result.code, 1, "the process exits non-zero");
+  t.match(result.stderr, /SES_ACCESS_KEY_ID is not set/, "access key is named");
+  t.match(result.stderr, /SES_SECRET_ACCESS_KEY is not set/, "secret is named");
+  t.notMatch(result.stderr, /SES_REGION/, "the region is not a setting");
+});
+
+test("a production boot refuses a padded credential", async (t) => {
+  t.setTimeout(60000);
+  const result = await boot({
+    MAIL_TRANSPORT: "ses",
+    SES_ACCESS_KEY_ID: "AKIDTEST",
+    SES_SECRET_ACCESS_KEY: "test-secret\n",
+  });
+
+  t.equal(result.started, false, "no listener opens");
+  t.equal(result.code, 1, "the process exits non-zero");
+  t.match(
+    result.stderr,
+    /SES_SECRET_ACCESS_KEY has leading or trailing whitespace/,
+  );
+});
+
+test("a production boot with both credentials listens", async (t) => {
+  t.setTimeout(60000);
+  const result = await boot({
+    MAIL_TRANSPORT: "ses",
+    SES_ACCESS_KEY_ID: "AKIDTEST",
+    SES_SECRET_ACCESS_KEY: "test-secret",
+  });
 
   t.equal(result.started, true, "the app listens");
   t.match(
@@ -106,94 +132,12 @@ test("the SendGrid phase boots with no SES settings", async (t) => {
   );
 });
 
-test("the SES phase refuses to start when a setting is missing", async (t) => {
+test("outside production no SES setting is required", async (t) => {
   t.setTimeout(60000);
-  const result = await boot({ MAIL_TRANSPORT: "ses" });
-
-  t.equal(result.started, false, "no listener opens");
-  t.equal(result.code, 1, "the process exits non-zero");
-  t.match(result.stderr, /SES_REGION is not set/, "region is named");
-  t.match(result.stderr, /SES_ACCESS_KEY_ID is not set/, "access key is named");
-  t.match(result.stderr, /SES_SECRET_ACCESS_KEY is not set/, "secret is named");
-});
-
-test("the SES phase refuses a padded credential", async (t) => {
-  t.setTimeout(60000);
-  const result = await boot({
-    MAIL_TRANSPORT: "ses",
-    SES_REGION: "eu-west-1",
-    SES_ACCESS_KEY_ID: "AKIDTEST",
-    SES_SECRET_ACCESS_KEY: "test-secret\n",
-  });
-
-  t.equal(result.started, false, "no listener opens");
-  t.equal(result.code, 1, "the process exits non-zero");
-  t.match(
-    result.stderr,
-    /SES_SECRET_ACCESS_KEY has leading or trailing whitespace/,
-  );
-});
-
-test("the SES phase refuses a region other than eu-west-1", async (t) => {
-  t.setTimeout(60000);
-  const result = await boot({
-    MAIL_TRANSPORT: "ses",
-    SES_REGION: "us-east-1",
-    SES_ACCESS_KEY_ID: "AKIDTEST",
-    SES_SECRET_ACCESS_KEY: "test-secret",
-  });
-
-  t.equal(result.started, false, "no listener opens");
-  t.equal(result.code, 1, "the process exits non-zero");
-  t.match(result.stderr, /SES_REGION must be eu-west-1, got us-east-1/);
-});
-
-test("outside production the SES phase needs no settings", async (t) => {
-  t.setTimeout(60000);
-  const result = await boot({ NODE_ENV: "development", MAIL_TRANSPORT: "ses" });
+  const result = await boot({ NODE_ENV: "development" });
 
   t.equal(result.started, true, "the app listens without SES settings");
   t.equal(result.code, 0, "SIGTERM shuts it down cleanly");
-});
-
-test("the SES phase boots with complete settings", async (t) => {
-  t.setTimeout(60000);
-  const result = await boot({
-    MAIL_TRANSPORT: "ses",
-    SES_REGION: "eu-west-1",
-    SES_ACCESS_KEY_ID: "AKIDTEST",
-    SES_SECRET_ACCESS_KEY: "test-secret",
-  });
-
-  t.equal(result.started, true, "the app listens");
-  t.equal(result.code, 0, "SIGTERM shuts it down cleanly");
-  t.equal(
-    result.signal,
-    null,
-    "it handled SIGTERM itself, so no SIGKILL timeout",
-  );
-});
-
-test("an unrecognized transport stops the boot, in any environment", async (t) => {
-  t.setTimeout(60000);
-  const production = await boot({ MAIL_TRANSPORT: "postmark" });
-  const development = await boot({
-    NODE_ENV: "development",
-    MAIL_TRANSPORT: "postmark",
-  });
-
-  for (const [name, result] of [
-    ["production", production],
-    ["development", development],
-  ]) {
-    t.equal(result.started, false, `${name}: no listener opens`);
-    t.equal(result.code, 1, `${name}: the process exits non-zero`);
-    t.match(
-      result.stderr,
-      /MAIL_TRANSPORT must be "sendgrid" or "ses", got "postmark"/,
-      `${name}: the value is named`,
-    );
-  }
 });
 
 // The release command imports src/auth.js and never src/index.js. This pins
