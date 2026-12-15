@@ -260,7 +260,7 @@ The two `SES_*` credentials are required in production when `MAIL_TRANSPORT=ses`
 
 **Session Configuration:**
 
-- 7-day expiration and a 24-hour update interval (src/auth.js)
+- 7-day expiration and a 24-hour update interval (auth.js:61-64)
 
 ### Demo Application
 
@@ -268,7 +268,7 @@ A separate demo app is mounted at `/demo` to demonstrate cross-application authe
 
 ### Admin UI
 
-Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js.
+Basic admin interface at `/admin` for user management (list users, update roles). The admin plugin is configured in src/auth.js:139.
 
 ## Development Notes
 
@@ -276,4 +276,4 @@ Basic admin interface at `/admin` for user management (list users, update roles)
 Outside production, magic link URLs are logged to the console and captured in `src/dev/magic-links.js`. The dev-only `/api/test/magic-links` route returns them, and only answers requests from loopback. In production they are sent through SendGrid by default, or through Amazon SES when `MAIL_TRANSPORT=ses`.
 
 **Graceful Shutdown:**
-The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js).
+The server closes the database pool and the listener on SIGINT and SIGTERM (src/index.js:28-57).
