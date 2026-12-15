@@ -55,7 +55,7 @@ The plain-text part SHALL contain the generated verification URL exactly. The HT
 
 ### Requirement: Mail configuration is validated before the service serves requests
 
-While SendGrid remains selectable, production SHALL require the SES settings only when the SES transport is selected. After the SendGrid path is removed, production SHALL refuse to start when the SES region, access key identifier or secret access key is missing. Outside production the service SHALL record links locally and SHALL NOT require SES settings.
+While SendGrid remains selectable, production SHALL require the SES settings only when the SES transport is selected. After the SendGrid path is removed, production SHALL refuse to start when the access key identifier or secret access key is missing. Outside production the service SHALL record links locally and SHALL NOT require SES settings.
 
 #### Scenario: Rollout deploy with SendGrid selected
 
@@ -64,12 +64,12 @@ While SendGrid remains selectable, production SHALL require the SES settings onl
 
 #### Scenario: SES selected with a setting missing
 
-- **WHEN** the SES transport is selected and one of the three SES settings is absent
+- **WHEN** the SES transport is selected and one of the two SES settings is absent
 - **THEN** startup fails with an error that names the missing setting
 
 #### Scenario: Production after cleanup
 
-- **WHEN** the SendGrid path is gone and a production process starts without one of the three SES settings
+- **WHEN** the SendGrid path is gone and a production process starts without one of the two SES settings
 - **THEN** startup fails with an error that names the missing setting
 
 #### Scenario: Development and test runs

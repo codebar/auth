@@ -54,11 +54,17 @@ Alternatives: `SendRawEmail` with a hand-built MIME part, rejected because it ad
 
 Be precise about what that buys: `bin/start.sh` starts nginx on `PORT` and puts Node on `PORT + 1` (`bin/start.sh:8-17`), so the dyno's port is already open when the check runs. A failed boot therefore looks like a crash loop behind nginx rather than a clean refusal, and the recovery step is resetting the switch, not waiting for a rollback.
 
-The check is phase-scoped: with `MAIL_TRANSPORT` unset or `sendgrid` it demands nothing; with `MAIL_TRANSPORT=ses` it requires `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`; after the SendGrid path is deleted the three are always required in production. It also rejects a region other than `eu-west-1` and an unrecognized transport value. It reports every problem in one message and never prints a value.
+The check is phase-scoped: with `MAIL_TRANSPORT` unset or `sendgrid` it demands nothing; with `MAIL_TRANSPORT=ses` it requires `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`; after the SendGrid path is deleted the two are always required in production. It also rejects an unrecognized transport value. It reports every problem in one message and never prints a value.
 
 It is a local check: presence and shape, not credential validity. A revoked key or a permission change cannot be detected without calling AWS, which is what the preflight and the canary are for.
 
 Alternatives: validate at import time in `src/config.js` or `src/auth.js`, rejected because the release command and DB-only one-offs import both; validate at send time, rejected because a broken deploy would then serve traffic and fail silently behind the success redirect.
+
+### Region is a code constant, not configuration
+
+`SES_REGION = "eu-west-1"` lives in `src/mail/config.js` and the sender imports it. The SDK derives `email.eu-west-1.amazonaws.com` from that one value, so a single constant determines the endpoint. The SES identity, its IAM policy and its DKIM records are all regional, so an environment variable adds only a way for the region to disagree with them. Planner hardcodes the same region in its SMTP host default.
+
+Alternatives: a validated environment variable, which is what a reviewer objected to and what the check below would have had to police; and a literal endpoint beside a signing region, which is two values that must agree or request signing fails.
 
 ### One client per process, bounded retries, hard deadline
 
@@ -118,7 +124,7 @@ Alternatives: revoke during the cleanup deploy, rejected because a rollback woul
 
 ## Migration Plan
 
-1. Create the IAM user and inline policy, then set `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` on `codebar-auth-production`.
+1. Create the IAM user and inline policy, then set `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` on `codebar-auth-production`.
 2. Preflight, using two identities: read account status, sending rate and identity settings with the operator's own IAM user, which holds `AmazonSESFullAccess` and can call `GetAccount`; then send one message to an external controlled recipient with the restricted Auth credential.
 3. Deploy the transport code with `MAIL_TRANSPORT` unset. Behaviour is unchanged; confirm the release succeeded and the app serves.
 4. Set `MAIL_TRANSPORT=ses`, which restarts the app. Request a magic link to the canary inbox, complete sign-in from it, and confirm the send line names SES. If either check fails, reset the switch. Then run the soak window with one canary sign-in per day.

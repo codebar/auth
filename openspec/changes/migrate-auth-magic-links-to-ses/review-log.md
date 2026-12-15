@@ -18,3 +18,7 @@ Each review read the artifacts against the code, and each finding was checked ag
 - `codebar/auth` deploys every merge to `main`, so the dual path and the cleanup need separate pull requests.
 
 Code reviews in the apply workflow follow the new instruction: `openspec-review` running `pi-review` on the DeepSeek model through OpenRouter.
+
+## PR review, 2026-12-14
+
+till reviewed PR #123 and left five inline comments. The region decision is captured in task 3.5: the SES region becomes a code constant and the `SES_REGION` config var goes. Two comments remain open: the unrelated line-reference cleanups in `AGENTS.md` should move to their own change, and the `src/index.js` startup refactor needs a reason or a smaller diff.

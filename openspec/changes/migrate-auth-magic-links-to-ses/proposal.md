@@ -6,7 +6,7 @@ Auth sends production magic links through SendGrid. Planner no longer does: prod
 
 ## What Changes
 
-- Provision a dedicated IAM user for Auth in `eu-west-1` with `ses:SendEmail` on the `codebar.io` identity, restricted to `auth-noreply@codebar.io` as the sender. Store `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` as Heroku config vars on `codebar-auth-production`. No credential enters the repository. Confirm the production `MAGIC_LINK_FROM_EMAIL` value first: any address other than `auth-noreply@codebar.io` needs its own sending identity, policy scope and domain alignment. ([Auth #76](https://github.com/codebar/auth/issues/76))
+- Provision a dedicated IAM user for Auth in `eu-west-1` with `ses:SendEmail` on the `codebar.io` identity, restricted to `auth-noreply@codebar.io` as the sender. Store `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` as Heroku config vars on `codebar-auth-production`, and fix the region in code at `eu-west-1`, because the identity, policy and DKIM records are regional. No credential enters the repository. Confirm the production `MAGIC_LINK_FROM_EMAIL` value first: any address other than `auth-noreply@codebar.io` needs its own sending identity, policy scope and domain alignment. ([Auth #76](https://github.com/codebar/auth/issues/76))
 - Preflight the live account through two identities: read account status, sending rate and identity settings with the operator's own IAM user, then send one message to an external controlled recipient with the restricted Auth credential. Planner's SMTP setup only proves the account and region for Planner's send path.
 - Send magic links through the SES v2 `SendEmail` API. Build the command in a pure builder beside `buildMagicLinkPayload`, so both transports share one message body and the tests need no network. Keep the sender default, subject, text and HTML bodies, direct untracked link, and five-minute expiry. Keep the non-production console capture unchanged. ([Auth #77](https://github.com/codebar/auth/issues/77))
 - Select the transport with `MAIL_TRANSPORT`, defaulting to SendGrid, so the deploy changes no behaviour. Reject an unrecognized non-empty value instead of falling back to SendGrid, and record the provider used with the SES message identifier or the error name on every production send. Log no recipient address, link or credential.
@@ -31,7 +31,7 @@ None. The project has no specs yet.
 - `src/auth.js`: the magic-link sender. `src/app/utils/magic-link-email.js`: the shared message body. New modules for transport selection and the SES command builder.
 - `package.json`: adds `@aws-sdk/client-sesv2`.
 - Tests: new unit tests for transport selection, the SES command, and the serialized request through a stubbed HTTP handler. The existing `buildMagicLinkPayload` tests move to the shared body builder.
-- Heroku config on `codebar-auth-production`: three SES variables added, `SENDGRID_API_KEY` removed at cleanup.
+- Heroku config on `codebar-auth-production`: two SES variables added (the region is a code constant), `SENDGRID_API_KEY` removed at cleanup.
 - AWS: one IAM user and inline policy. No DNS, identity, quota, suppression-list or bounce-webhook work, because the Planner migration completed those.
 - No change to GitHub OAuth, ID token claims, sessions, redirect URIs or magic-link expiry.
 - `.worktrees/ses-dual-path` holds an unpushed partial implementation from October 2026 that can seed the transport work.
