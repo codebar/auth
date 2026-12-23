@@ -60,6 +60,18 @@ Correct the problem with a new release. After the new release handles traffic, r
 - Nginx access records
 - Application request records
 
+**Mail caveat:** a release rollback does not restore configuration. After a
+release has run with the mail settings changed or removed, rolling back yields a
+healthy app that cannot deliver magic links, and the failure is invisible to the
+user because the sign-in form still reports success. Before rolling back, check
+that `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` are set and valid, or
+restore the SendGrid variables for a release that reads them. Send one real
+sign-in link and complete it before treating the rollback as finished.
+
+`NODE_ENV` is set to `production` by the Node buildpack. Do not unset it: the
+mail configuration check and the production send branch both depend on it, and
+without it links are logged instead of sent.
+
 ## Monitoring
 
 ```bash
