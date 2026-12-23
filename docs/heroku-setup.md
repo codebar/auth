@@ -23,6 +23,9 @@ heroku addons:create heroku-postgresql:essential-0 --as DATABASE -a codebar-auth
 heroku config:set GITHUB_CLIENT_ID=your_client_id -a codebar-auth-production
 heroku config:set GITHUB_CLIENT_SECRET=your_client_secret -a codebar-auth-production
 
+# Redact request queries in router log records
+heroku features:enable http-router-no-log-query -a codebar-auth-production
+
 # Scale dyno (run after first deploy — requires Procfile to be registered)
 heroku ps:scale web=1:basic -a codebar-auth-production
 ```
@@ -41,6 +44,18 @@ heroku ps:scale web=1:basic -a codebar-auth-production
 The `main` branch is protected from direct pushes. Merge the infrastructure PR to trigger the first deployment.
 
 Heroku deploys automatically when code merges to `main`. The release phase runs database migrations before dynos start.
+
+## Router Query Redaction
+
+Heroku router records include the request query string by default. Magic-link verification tokens travel in that query, so the router must redact it before the service handles traffic. The `http-router-no-log-query` feature turns query redaction on.
+
+The setup command enables the feature. Confirm its state before you deploy:
+
+```bash
+heroku features --app codebar-auth-production --json
+```
+
+The output lists `http-router-no-log-query` with its current state. Do not deploy while the feature is off. The deploy gate in [the deployment guide](deployment.md#before-deploying) describes the approval step.
 
 ## GitHub OAuth Configuration
 
