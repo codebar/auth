@@ -68,9 +68,14 @@ heroku ps                   # Check dyno status
 heroku releases             # View deployment history
 ```
 
-## Cloudflare Address Ranges
+## Visitor Address and Rate Limits
 
-Nginx trusts the Heroku router range and the Cloudflare ranges in `config/nginx.conf.erb`. It uses the last address in `X-Forwarded-For` that is not in these ranges as the visitor address. The rate limit counts requests for each visitor address.
+Nginx trusts the Heroku router range and the Cloudflare ranges in `config/nginx.conf.erb`. It uses the last address in `X-Forwarded-For` that is not in these ranges as the visitor address. Two limits use this address:
+
+- The nginx rate limit, for all requests that nginx does not block by path or user agent.
+- The Better Auth rate limits, for requests to paths under `/api/auth/` and to the two discovery documents under `/.well-known/`.
+
+Nginx sends the address to the application in `X-Client-IP` and replaces any value that the visitor sent. Better Auth trusts only this header. It also stores the address in each new session record, and it cuts an IPv6 address to its `/64` prefix.
 
 Cloudflare publishes its ranges for [IPv4](https://www.cloudflare.com/ips-v4) and [IPv6](https://www.cloudflare.com/ips-v6). If a published range is not in the config, visitors who arrive through that range share the allowance of a Cloudflare address.
 

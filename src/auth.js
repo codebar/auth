@@ -140,12 +140,16 @@ export const auth = betterAuth({
       // adminUserIds: [],
     }),
   ],
-  // advanced: {
-  //   crossSubDomainCookies: {
-  //     enabled: true,
-  //     domain: '.codebar.io',
-  //   },
-  // },
+  advanced: {
+    ipAddress: {
+      // Only nginx sets this header, and it replaces any value from the visitor.
+      ipAddressHeaders: ["x-client-ip"],
+    },
+    // crossSubDomainCookies: {
+    //   enabled: true,
+    //   domain: '.codebar.io',
+    // },
+  },
   trustedOrigins: [
     appConfig.base_url,
     ...(!appConfig.isProduction ? ["http://127.0.0.1:3001"] : []),

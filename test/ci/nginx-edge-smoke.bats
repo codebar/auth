@@ -9,7 +9,7 @@ setup() {
   echo_stub="$repo_root/test/ci/fixtures/echo-target.rb"
   nginx_container=""
   router_network=""
-  router_containers=()
+  helper_containers=()
   cloudflare_1=172.64.0.1
   cloudflare_2=172.64.0.2
   stub_pid=""
@@ -24,8 +24,8 @@ teardown() {
   if [ -n "$nginx_container" ]; then
     docker rm -f "$nginx_container" > /dev/null 2>&1 || true
   fi
-  if [ "${#router_containers[@]}" -gt 0 ]; then
-    docker rm -f "${router_containers[@]}" > /dev/null 2>&1 || true
+  if [ "${#helper_containers[@]}" -gt 0 ]; then
+    docker rm -f "${helper_containers[@]}" > /dev/null 2>&1 || true
   fi
   if [ -n "$router_network" ]; then
     docker network rm "$router_network" > /dev/null 2>&1 || true
@@ -65,7 +65,7 @@ start_nginx_behind_routers() {
   router_1="$prefix-router-1"
   router_2="$prefix-router-2"
   router_1_address=10.213.129.11
-  router_containers=("$router_1" "$router_2")
+  helper_containers=("$router_1" "$router_2")
   docker run -d --entrypoint sleep --name "$router_1" --network "$router_network" \
     --ip "$router_1_address" nginx:alpine 300 > /dev/null || return
   docker run -d --entrypoint sleep --name "$router_2" --network "$router_network" \
@@ -78,6 +78,35 @@ start_nginx_behind_routers() {
     --ip 10.213.129.10 -v "$config:/etc/nginx/nginx.conf:ro" \
     nginx:alpine -c /etc/nginx/nginx.conf > /dev/null || return
   wait_for_nginx "$router_base"
+}
+
+# An upstream in the network namespace of nginx that returns X-Client-IP.
+start_client_ip_upstream() {
+  local config="$BATS_TEST_TMPDIR/upstream.conf"
+  local upstream="$nginx_container-upstream"
+  local attempt status
+  echo 'events {} http { server { listen 127.0.0.1:8081; return 200 "$http_x_client_ip"; } }' > "$config"
+  helper_containers+=("$upstream")
+  docker run -d --entrypoint nginx --name "$upstream" --network "container:$nginx_container" \
+    -v "$config:/etc/nginx/nginx.conf:ro" nginx:alpine -g 'daemon off;' > /dev/null || return
+  for ((attempt = 1; attempt <= 30; attempt++)); do
+    status=$(curl -A "$user_agent" -s --max-time 2 -o /dev/null -w '%{http_code}' "$router_base/" || true)
+    if [ "$status" = 200 ]; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "FAIL: the X-Client-IP upstream did not answer after 30 attempts" >&2
+  docker logs "$upstream" >&2 || true
+  return 1
+}
+
+assert_client_ip() {
+  local expected=$1 forwarded_for=$2
+  local actual
+  actual=$(docker exec "$router_1" curl -A "$user_agent" -s --max-time 5 \
+    -H "X-Client-IP: 198.51.100.1" -H "X-Forwarded-For: $forwarded_for" "$router_base/login")
+  assert_equal "$expected" "$actual" "X-Client-IP for '$forwarded_for'"
 }
 
 # A fresh allowance accepts exactly 21 immediate requests: one plus the burst.
@@ -326,4 +355,14 @@ assert_marker_absent() {
   for address in 198.51.100.1 203.0.113.1 "$cloudflare_1"; do
     assert_marker_absent "$address" "$BATS_TEST_TMPDIR/access.log" "$BATS_TEST_TMPDIR/error.log"
   done
+}
+
+@test "the upstream receives the visitor address in X-Client-IP" {
+  set -euo pipefail
+  start_nginx_behind_routers
+  start_client_ip_upstream
+
+  assert_client_ip 203.0.113.1 "198.51.100.1, 203.0.113.1"
+  assert_client_ip 203.0.113.1 "198.51.100.1, 203.0.113.1, $cloudflare_1"
+  assert_client_ip 2001:db8::1 "198.51.100.1, 2001:db8::1, $cloudflare_1"
 }

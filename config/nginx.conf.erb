@@ -119,6 +119,8 @@ http {
 
     location / {
       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      # Better Auth trusts this header, so always replace the value from the visitor.
+      proxy_set_header X-Client-IP $remote_addr;
       proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
       proxy_set_header Host $http_host;
       proxy_redirect off;

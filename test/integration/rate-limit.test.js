@@ -61,14 +61,22 @@ async function runProductionAuth(source) {
   return JSON.parse(line).result;
 }
 
-test("authentication endpoints limit requests", async (t) => {
+test("authentication endpoints count requests for each visitor", async (t) => {
   const result = await runProductionAuth(`
     const result = {
       first: await sendUntilLimited("203.0.113.1"),
       second: await send("203.0.113.2", chain("203.0.113.2")),
+      forged: await send("203.0.113.1", "198.51.100.1"),
+      firstIpv6: await sendUntilLimited("2001:db8:0:1::1"),
+      samePrefix: await send("2001:db8:0:1::2", chain("2001:db8:0:1::2")),
+      otherPrefix: await send("2001:db8:0:2::1", chain("2001:db8:0:2::1")),
     };
   `);
 
   t.equal(result.first, 429, "the first visitor reaches the limit");
-  t.equal(result.second, 429, "status for the second visitor");
+  t.equal(result.second, 200, "a second visitor has a separate allowance");
+  t.equal(result.forged, 429, "X-Forwarded-For does not change the visitor");
+  t.equal(result.firstIpv6, 429, "an IPv6 visitor reaches the limit");
+  t.equal(result.samePrefix, 429, "a /64 prefix shares one allowance");
+  t.equal(result.otherPrefix, 200, "another /64 has a separate allowance");
 });

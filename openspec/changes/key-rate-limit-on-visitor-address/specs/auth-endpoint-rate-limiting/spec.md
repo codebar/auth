@@ -8,7 +8,7 @@ This capability makes sure that the request limits on the authentication endpoin
 
 ### Requirement: Authentication endpoints count requests for each visitor
 
-In production, the application SHALL apply its request limits under `/api/auth/` to each visitor address and path. Requests from one visitor SHALL NOT use the allowance of another visitor. An IPv6 visitor SHALL be counted by their `/64` prefix.
+In production, the application SHALL apply its request limits to each visitor address and path. The limits cover paths under `/api/auth/` and the discovery documents under `/.well-known/`. Requests from one visitor SHALL NOT use the allowance of another visitor. An IPv6 visitor SHALL be counted by their `/64` prefix.
 
 #### Scenario: One visitor reaches the limit
 

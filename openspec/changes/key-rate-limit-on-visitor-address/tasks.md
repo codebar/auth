@@ -37,18 +37,18 @@ Commit tasks 2.1, 2.2, and 2.4 together.
 
 ## 3. Use the visitor address in Better Auth
 
-- [ ] 3.1 Add a Bats test for `X-Client-IP`. Run a second `nginx:alpine` container in the network namespace of the first as the upstream. Give it its own config that listens on `127.0.0.1` at `PORT + 1` and returns the header value. Extend `teardown` to remove this container. Send a request through a trusted router address with forged values in `X-Client-IP` and `X-Forwarded-For`, with and without a Cloudflare address. The upstream must receive the visitor address. Make sure that the test fails, then set the header in `config/nginx.conf.erb` as in design decision 5 and make sure that it passes.
-- [ ] 3.2 Update `test/integration/rate-limit.test.js` to match the [authentication endpoint spec](specs/auth-endpoint-rate-limiting/spec.md). Make sure that the test fails, then set `ipAddressHeaders` in `src/auth.js` and make sure that the full Tap suite, `npm run lint`, and `npm run fallow` pass. After the first visitor reaches the limit, assert these results:
+- [x] 3.1 Add a Bats test for `X-Client-IP`. Run a second `nginx:alpine` container in the network namespace of the first as the upstream. Give it its own config that listens on `127.0.0.1` at `PORT + 1` and returns the header value. Extend `teardown` to remove this container. Send a request through a trusted router address with forged values in `X-Client-IP` and `X-Forwarded-For`, with and without a Cloudflare address. The upstream must receive the visitor address. Make sure that the test fails, then set the header in `config/nginx.conf.erb` as in design decision 5 and make sure that it passes.
+- [x] 3.2 Update `test/integration/rate-limit.test.js` to match the [authentication endpoint spec](specs/auth-endpoint-rate-limiting/spec.md). Make sure that the test fails, then set `ipAddressHeaders` in `src/auth.js` and make sure that the full Tap suite, `npm run lint`, and `npm run fallow` pass. After the first visitor reaches the limit, assert these results:
   - The second visitor gets 200.
   - The first visitor with one different, valid address in `X-Forwarded-For` gets 429. Do not use a chain here, because Better Auth ignores a chain with any setting.
   - After an IPv6 visitor reaches the limit, another address in the same `/64` gets 429 and an address in a different `/64` gets 200.
-- [ ] 3.3 Update `docs/deployment.md`. State that nginx resolves the visitor address for its own limit and for the Better Auth limits under `/api/auth/`. State that Better Auth trusts only `X-Client-IP` and that session records store the address. Make sure that `npm run prettier:check` passes.
+- [x] 3.3 Update `docs/deployment.md`. State that nginx resolves the visitor address for its own limit and for the Better Auth limits under `/api/auth/`. State that Better Auth trusts only `X-Client-IP` and that session records store the address. Make sure that `npm run prettier:check` passes.
 
 Commit this group together.
 
 ## 4. Integration
 
-- [ ] 4.1 Before the push, record a production baseline of the nginx limit on the public hostname and on the Heroku hostname. Record the duration and the number of accepted requests for each run. The maintainer keeps the procedure in private notes.
+- [x] 4.1 Before the push, record a production baseline of the nginx limit on the public hostname and on the Heroku hostname. Record the duration and the number of accepted requests for each run. The maintainer keeps the procedure in private notes.
 - [ ] 4.2 When groups 1 to 3 are complete and reviewed, push the branch and open a draft PR. Use neutral wording in the commits and the PR: describe the new behavior and the source of the visitor address. Make sure that all CI jobs pass, including "Nginx edge config" and `shellcheck`. Merge and deploy on the same day.
 - [ ] 4.3 After the deploy, repeat the baseline runs. Make sure that each run stays within one allowance and that a request sent 10 seconds later returns 200. Make sure that the first field of every new nginx access record is in `10.0.0.0/8`. Record the counts only, without addresses. Report any difference privately to the maintainer.
 - [ ] 4.4 After the deploy, send one request to `/api/auth/ok` on the public hostname. Make sure that the new process does not log the Better Auth warning that it could not determine a client IP. Sign in with a dedicated test account. Compare the address in the new session record with the public address of the tester, or with its `/64` prefix for IPv6. Record only if they match.
