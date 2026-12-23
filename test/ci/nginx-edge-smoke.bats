@@ -8,6 +8,10 @@ setup() {
   nginx_erb="${NGINX_ERB:-$repo_root/config/nginx.conf.erb}"
   echo_stub="$repo_root/test/ci/fixtures/echo-target.rb"
   nginx_container=""
+  router_network=""
+  router_containers=()
+  cloudflare_1=172.64.0.1
+  cloudflare_2=172.64.0.2
   stub_pid=""
   user_agent="Mozilla/5.0 (X11; Linux x86_64)"
 }
@@ -20,17 +24,85 @@ teardown() {
   if [ -n "$nginx_container" ]; then
     docker rm -f "$nginx_container" > /dev/null 2>&1 || true
   fi
+  if [ "${#router_containers[@]}" -gt 0 ]; then
+    docker rm -f "${router_containers[@]}" > /dev/null 2>&1 || true
+  fi
+  if [ -n "$router_network" ]; then
+    docker network rm "$router_network" > /dev/null 2>&1 || true
+  fi
+}
+
+render_config() {
+  local port=$1 config=$2
+  PORT="$port" ruby -rerb -e 'File.write(ARGV[1], ERB.new(File.read(ARGV[0])).result)' "$nginx_erb" "$config"
 }
 
 start_nginx() {
   local port=$1
   local config="$BATS_TEST_TMPDIR/nginx.conf"
-  PORT="$port" ruby -rerb -e 'File.write(ARGV[1], ERB.new(File.read(ARGV[0])).result)' "$nginx_erb" "$config" || return
+  render_config "$port" "$config" || return
   nginx_container="auth-nginx-smoke-$BATS_TEST_NUMBER-$$"
   readiness_path="/$nginx_container-ready"
   docker run -d --entrypoint nginx --name "$nginx_container" --network host \
     -v "$config:/etc/nginx/nginx.conf:ro" \
     nginx:alpine -c /etc/nginx/nginx.conf > /dev/null
+}
+
+# Two client containers stand in for the Heroku routers, which connect from
+# addresses in 10.0.0.0/8.
+start_nginx_behind_routers() {
+  local subnet=10.213.129.0/24
+  local prefix="auth-nginx-smoke-$BATS_TEST_NUMBER-$$"
+  local config="$BATS_TEST_TMPDIR/nginx.conf"
+
+  render_config 8080 "$config" || return
+  router_network="$prefix-net"
+  if ! docker network create --subnet "$subnet" "$router_network" > /dev/null; then
+    echo "FAIL: could not create a Docker network at $subnet; remove any leftover auth-nginx-smoke-*-net network" >&2
+    return 1
+  fi
+
+  router_1="$prefix-router-1"
+  router_2="$prefix-router-2"
+  router_1_address=10.213.129.11
+  router_containers=("$router_1" "$router_2")
+  docker run -d --entrypoint sleep --name "$router_1" --network "$router_network" \
+    --ip "$router_1_address" nginx:alpine 300 > /dev/null || return
+  docker run -d --entrypoint sleep --name "$router_2" --network "$router_network" \
+    --ip 10.213.129.12 nginx:alpine 300 > /dev/null || return
+
+  nginx_container="$prefix"
+  readiness_path="/$nginx_container-ready"
+  router_base=http://10.213.129.10:8080
+  docker run -d --entrypoint nginx --name "$nginx_container" --network "$router_network" \
+    --ip 10.213.129.10 -v "$config:/etc/nginx/nginx.conf:ro" \
+    nginx:alpine -c /etc/nginx/nginx.conf > /dev/null || return
+  wait_for_nginx "$router_base"
+}
+
+# A fresh allowance accepts exactly 21 immediate requests: one plus the burst.
+# There is no upstream, so 502 means accepted and 503 means over the limit.
+send_batch() {
+  local router=$1 forwarded_for=$2
+  local statuses
+  statuses=$(docker exec "$router" curl -A "$user_agent" -s --max-time 5 -o /dev/null \
+    -w '%{http_code}\n' -H "X-Forwarded-For: $forwarded_for" "$router_base/login?n=[1-21]")
+  accepted=$(grep -c '^502$' <<< "$statuses" || true)
+  rejected=$(grep -c '^503$' <<< "$statuses" || true)
+  assert_equal 21 "$((accepted + rejected))" "502 and 503 responses for '$forwarded_for'"
+}
+
+assert_fresh_allowance() {
+  send_batch "$@"
+  assert_equal 21 "$accepted" "accepted requests for '$2'"
+}
+
+assert_used_allowance() {
+  send_batch "$@"
+  if [ "$rejected" -eq 0 ]; then
+    echo "FAIL: no request for '$2' was over the limit" >&2
+    return 1
+  fi
 }
 
 wait_for_nginx() {
@@ -187,4 +259,71 @@ assert_marker_absent() {
     return 1
   fi
   assert_marker_absent synthetic-nginx-query "$BATS_TEST_TMPDIR/access.log" "$BATS_TEST_TMPDIR/error.log"
+}
+
+@test "two visitors behind one router address" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "203.0.113.1"
+  assert_used_allowance "$router_1" "203.0.113.2"
+}
+
+@test "one visitor behind two router addresses" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "203.0.113.1"
+  assert_fresh_allowance "$router_2" "203.0.113.1"
+}
+
+@test "two visitors behind one Cloudflare address" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "203.0.113.1, $cloudflare_1"
+  assert_used_allowance "$router_1" "203.0.113.2, $cloudflare_1"
+}
+
+@test "one visitor behind two Cloudflare addresses" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "203.0.113.1, $cloudflare_1"
+  assert_fresh_allowance "$router_2" "203.0.113.1, $cloudflare_2"
+}
+
+@test "a forged X-Forwarded-For value does not give a new allowance" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "198.51.100.1, 203.0.113.1"
+  assert_used_allowance "$router_1" "198.51.100.2, 203.0.113.1"
+}
+
+@test "a forged X-Forwarded-For value through Cloudflare does not give a new allowance" {
+  set -euo pipefail
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "198.51.100.1, 203.0.113.1, $cloudflare_1"
+  assert_used_allowance "$router_1" "198.51.100.2, 203.0.113.1, $cloudflare_1"
+}
+
+@test "access records contain the router address and no forwarded address" {
+  set -euo pipefail
+  local address router_records rejected_records
+  start_nginx_behind_routers
+
+  assert_fresh_allowance "$router_1" "198.51.100.1, 203.0.113.1, $cloudflare_1"
+  assert_used_allowance "$router_1" "198.51.100.1, 203.0.113.1, $cloudflare_1"
+
+  collect_logs
+
+  router_records=$(grep -c "^$router_1_address - .*\"GET /login HTTP/1.1\" 50[23] " "$BATS_TEST_TMPDIR/access.log" || true)
+  assert_equal 42 "$router_records" "records that start with the router address"
+  rejected_records=$(grep -c "^$router_1_address - .*\"GET /login HTTP/1.1\" 503 " "$BATS_TEST_TMPDIR/access.log" || true)
+  assert_equal "$rejected" "$rejected_records" "records for rejected requests"
+  for address in 198.51.100.1 203.0.113.1 "$cloudflare_1"; do
+    assert_marker_absent "$address" "$BATS_TEST_TMPDIR/access.log" "$BATS_TEST_TMPDIR/error.log"
+  done
 }

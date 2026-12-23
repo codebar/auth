@@ -12,15 +12,15 @@
 
 Commit this group before group 2. The template and the application do not change in this group.
 
-- [ ] 1.1 Add router helpers to `test/ci/nginx-edge-smoke.bats`. Start nginx on a Docker network at `10.213.129.0/24` with two client containers at fixed addresses. If Docker cannot create the network, fail with a message that names the subnet. Add a helper that sends 21 requests from one client with a given `X-Forwarded-For` value and counts the 502 and 503 responses. Record the network name before the containers start, and extend `teardown` to remove the containers and the network. Make sure that the three existing tests still pass and that `docker ps -a` and `docker network ls` show no leftovers.
-- [ ] 1.2 Add tests that assert what nginx does now. Run `bats test/ci/nginx-edge-smoke.bats` and make sure that all of them pass against the current template:
+- [x] 1.1 Add router helpers to `test/ci/nginx-edge-smoke.bats`. Start nginx on a Docker network at `10.213.129.0/24` with two client containers at fixed addresses. If Docker cannot create the network, fail with a message that names the subnet. Add a helper that sends 21 requests from one client with a given `X-Forwarded-For` value and counts the 502 and 503 responses. Record the network name before the containers start, and extend `teardown` to remove the containers and the network. Make sure that the three existing tests still pass and that `docker ps -a` and `docker network ls` show no leftovers.
+- [x] 1.2 Add tests that assert what nginx does now. Run `bats test/ci/nginx-edge-smoke.bats` and make sure that all of them pass against the current template:
   - Two visitors, one router address: the second batch gets 503 responses.
   - One visitor, two router addresses: the second batch gets 21 responses with 502.
   - Two visitors, one Cloudflare address, one router address: the second batch gets 503 responses.
   - One visitor, two Cloudflare addresses, two router addresses: the second batch gets 21 responses with 502.
   - One visitor, two forged values, one router address, with and without a Cloudflare address at the end: the second batch gets 503 responses.
   - Access log: each record from a batch starts with the router address, and neither output stream contains a visitor address or a forged value. Include rejected requests.
-- [ ] 1.3 Add `test/integration/rate-limit.test.js`. Keep the environment of the parent process and set the production values from `http-boundaries.test.js` on top. Run `scripts/migrate.js` first, as part of the test. Then run `src/auth.js` with `createApp` in a subprocess that exits explicitly. Put the visitor address in `X-Client-IP` and a chain of three addresses in `X-Forwarded-For`. As one visitor, send requests to `/api/auth/ok` until the first 429, with a maximum of 150. Then send one request as a second visitor. Pin the current status of each response. Make sure that `npx tap --disable-coverage test/integration/rate-limit.test.js` passes against an empty test database.
+- [x] 1.3 Add `test/integration/rate-limit.test.js`. Keep the environment of the parent process and set the production values from `http-boundaries.test.js` on top. Run `scripts/migrate.js` first, as part of the test. Then run `src/auth.js` with `createApp` in a subprocess that exits explicitly. Put the visitor address in `X-Client-IP` and a chain of three addresses in `X-Forwarded-For`. As one visitor, send requests to `/api/auth/ok` until the first 429, with a maximum of 150. Then send one request as a second visitor. Pin the current status of each response. Make sure that `npx tap --disable-coverage test/integration/rate-limit.test.js` passes against an empty test database.
 
 ## 2. Key the limit on the visitor address
 
