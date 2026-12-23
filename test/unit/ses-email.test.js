@@ -59,7 +59,7 @@ test("the SES input disables click and open tracking", async (t) => {
   );
 });
 
-test("both transports render the same message body", async (t) => {
+test("the SES input uses the shared message body", async (t) => {
   const input = buildSesSendEmailInput(message);
   const body = magicLinkBody({ url: message.url });
 

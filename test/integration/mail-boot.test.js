@@ -85,7 +85,7 @@ const importAuth = (overrides) =>
 
 test("a production boot refuses to start without the SES credentials", async (t) => {
   t.setTimeout(60000);
-  const result = await boot({ MAIL_TRANSPORT: "ses" });
+  const result = await boot({});
 
   t.equal(result.started, false, "no listener opens");
   t.equal(result.code, 1, "the process exits non-zero");
@@ -97,7 +97,6 @@ test("a production boot refuses to start without the SES credentials", async (t)
 test("a production boot refuses a padded credential", async (t) => {
   t.setTimeout(60000);
   const result = await boot({
-    MAIL_TRANSPORT: "ses",
     SES_ACCESS_KEY_ID: "AKIDTEST",
     SES_SECRET_ACCESS_KEY: "test-secret\n",
   });
@@ -113,7 +112,6 @@ test("a production boot refuses a padded credential", async (t) => {
 test("a production boot with both credentials listens", async (t) => {
   t.setTimeout(60000);
   const result = await boot({
-    MAIL_TRANSPORT: "ses",
     SES_ACCESS_KEY_ID: "AKIDTEST",
     SES_SECRET_ACCESS_KEY: "test-secret",
   });
@@ -145,7 +143,7 @@ test("outside production no SES setting is required", async (t) => {
 // of failing every release.
 test("the release import path ignores mail configuration", async (t) => {
   t.setTimeout(60000);
-  const result = await importAuth({ MAIL_TRANSPORT: "ses" });
+  const result = await importAuth({});
 
   t.equal(
     result.code,
