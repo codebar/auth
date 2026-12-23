@@ -45,6 +45,8 @@ test("OAuth 2.1 magic link flow", async ({ page, request }) => {
   const link = links.find((l) => l.email === email);
   expect(link).toBeDefined();
   expect(link.url).toMatch(/magic-link\/verify/);
+  // Cookies ignore the port, so a link straight to the app would also sign in.
+  expect(new URL(link.url).origin).toBe(authBase);
 
   // Call the magic link verify endpoint via API to establish a session.
   // APIRequestContext automatically stores and sends cookies across requests.
