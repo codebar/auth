@@ -173,13 +173,45 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium-headless-shell
       - run: npm run db:migrate
-      - run: |
-          node src/index.js > server.log 2>&1 &
+
+      - name: Render nginx config
+        env:
+          PORT: 3001
+        run: ruby -rerb -e 'File.write("nginx-rendered.conf", ERB.new(File.read("config/nginx.conf.erb")).result)'
+
+      - name: Run e2e tests through nginx
+        run: |
+          print_logs_on_failure() {
+            if [ "$?" -ne 0 ]; then
+              echo "--- nginx log"
+              docker logs auth-e2e-nginx || true
+              echo "--- application log"
+              cat server.log || true
+            fi
+          }
+          trap print_logs_on_failure EXIT
+
+          # The same layout as bin/start.sh: nginx on the public port, the app on the next one.
+          PORT=3002 node src/index.js > server.log 2>&1 &
+          docker run -d --entrypoint nginx --name auth-e2e-nginx --network host -v "$PWD/nginx-rendered.conf:/etc/nginx/nginx.conf:ro" nginx:alpine -c /etc/nginx/nginx.conf
+
+          # nginx drops the default curl user agent.
+          ready=false
           for i in {1..30}; do
-            curl -sf 'http://127.0.0.1:3001/health?type=startup' && break
+            if headers=$(curl -s --max-time 2 -A 'Mozilla/5.0' -o /dev/null -D - 'http://127.0.0.1:3001/health?type=startup') &&
+              grep -q '^HTTP/1.1 200 ' <<< "$headers" &&
+              grep -qi '^server: nginx' <<< "$headers"; then
+              ready=true
+              break
+            fi
             sleep 1
           done
-          npx playwright test
+          if [ "$ready" != true ]; then
+            echo "The app did not answer through nginx after 30 attempts"
+            exit 1
+          fi
+
+          npx playwright test --reporter=list
 
     env:
       DATABASE_URL: postgres://authuser:authpass@localhost:5432/authdb
