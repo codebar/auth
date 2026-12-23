@@ -75,15 +75,20 @@ After deploying, update your GitHub OAuth app settings:
 
 ## Environment Variables
 
-| Variable                 | Source                | Description                        |
-| ------------------------ | --------------------- | ---------------------------------- |
-| `DATABASE_URL`           | Auto-provisioned      | PostgreSQL connection string       |
-| `GITHUB_CLIENT_ID`       | Required              | GitHub OAuth client ID             |
-| `GITHUB_CLIENT_SECRET`   | Required              | GitHub OAuth client secret         |
-| `BETTER_AUTH_SECRET`     | Auto-generated        | Session encryption key             |
-| `CODEBAR_AUTH_URL`       | Auto-set              | Application base URL               |
-| `PORT`                   | Heroku                | Dyno port                          |
-| `HEROKU_RELEASE_VERSION` | runtime-dyno-metadata | Static asset cache-busting version |
+| Variable                 | Source                    | Description                                                              |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`           | Auto-provisioned          | PostgreSQL connection string                                             |
+| `GITHUB_CLIENT_ID`       | Required                  | GitHub OAuth client ID                                                   |
+| `GITHUB_CLIENT_SECRET`   | Required                  | GitHub OAuth client secret                                               |
+| `BETTER_AUTH_SECRET`     | Auto-generated            | Session encryption key                                                   |
+| `CODEBAR_AUTH_URL`       | Auto-set                  | Application base URL                                                     |
+| `MAIL_TRANSPORT`         | Required for SES          | `sendgrid` (default) or `ses`                                            |
+| `SENDGRID_API_KEY`       | While SendGrid is default | SendGrid key; a missing key fails at send time, not at boot              |
+| `SES_ACCESS_KEY_ID`      | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user key                                                |
+| `SES_SECRET_ACCESS_KEY`  | With `MAIL_TRANSPORT=ses` | Mail-sending IAM user secret                                             |
+| `MAGIC_LINK_FROM_EMAIL`  | Optional                  | Sender, default `auth-noreply@codebar.io`; the SES policy must permit it |
+| `PORT`                   | Heroku                    | Dyno port                                                                |
+| `HEROKU_RELEASE_VERSION` | runtime-dyno-metadata     | Static asset cache-busting version                                       |
 
 ## Files
 

@@ -6,3 +6,10 @@ export AUTH_TEST_PG_PORT=5433
 export AUTH_TEST_PG_USER=auth
 export AUTH_TEST_PG_PASSWORD=auth
 export AUTH_TEST_PG_DB=test
+
+# Magic-link email. Leave MAIL_TRANSPORT unset to use SendGrid.
+# Local and test runs capture links instead of sending, whatever these hold.
+# export MAIL_TRANSPORT=ses
+# export SES_ACCESS_KEY_ID=
+# export SES_SECRET_ACCESS_KEY=
+# export MAGIC_LINK_FROM_EMAIL=auth-noreply@codebar.io
