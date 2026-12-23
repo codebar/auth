@@ -23,6 +23,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1189.0",
     "@better-auth/oauth-provider": "1.7.30",
     "@hono/node-server": "^2.1.9",
     "better-auth": "^1.7.5",

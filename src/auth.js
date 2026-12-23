@@ -2,11 +2,10 @@ import { Pool } from "pg";
 import { betterAuth } from "better-auth";
 import { admin, magicLink, jwt } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
-import appConfig from "./config.js";
+import appConfig, { MAGIC_LINK_EXPIRES_IN } from "./config.js";
 import { getGithubUserInfo } from "./auth/github-provider.js";
 import { getGithubAccountId } from "./auth/id-token-claims.js";
-import { devMagicLinks } from "./dev/magic-links.js";
-import { buildMagicLinkPayload } from "./app/utils/magic-link-email.js";
+import { createMagicLinkSender } from "./mail/magic-link-sender.js";
 
 // PostgreSQL connection pool for CI/production and local dev
 // SSL only for non-local connections (Heroku requires it; local/CI does not)
@@ -89,52 +88,8 @@ export const auth = betterAuth({
       },
     }),
     magicLink({
-      sendMagicLink: async ({ email, url }) => {
-        if (process.env.NODE_ENV !== "production") {
-          console.log(`Magic Link for ${email}: ${url}`);
-          devMagicLinks.push({
-            email,
-            url,
-            createdAt: new Date().toISOString(),
-          });
-          return;
-        }
-
-        const apiKey = process.env.SENDGRID_API_KEY;
-        const fromEmail =
-          process.env.MAGIC_LINK_FROM_EMAIL || "auth-noreply@codebar.io";
-
-        if (!apiKey) {
-          console.error(
-            "SENDGRID_API_KEY is not set in production — magic links will not be sent",
-          );
-          return;
-        }
-
-        try {
-          const res = await fetch("https://api.sendgrid.com/v3/mail/send", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(
-              buildMagicLinkPayload({
-                email,
-                url,
-                fromEmail,
-                subject: "Sign in to codebar",
-              }),
-            ),
-          });
-
-          if (!res.ok) {
-            console.error(`SendGrid error: ${res.status} ${await res.text()}`);
-          }
-        } catch (err) {
-          console.error("Failed to send magic link:", err);
-        }
-      },
+      expiresIn: MAGIC_LINK_EXPIRES_IN,
+      sendMagicLink: createMagicLinkSender(),
     }),
     admin({
       // adminUserIds: [],
