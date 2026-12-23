@@ -17,9 +17,41 @@ http {
   server_tokens off;
   charset utf-8;
 
+  # Use the visitor address as the client address: the last X-Forwarded-For
+  # value that is not a trusted proxy.
+  real_ip_header X-Forwarded-For;
+  real_ip_recursive on;
+  # Heroku routers
+  set_real_ip_from 10.0.0.0/8;
+  # Cloudflare, copied on 2026-12-23 from https://www.cloudflare.com/ips-v4 and
+  # https://www.cloudflare.com/ips-v6. docs/deployment.md describes the update.
+  set_real_ip_from 173.245.48.0/20;
+  set_real_ip_from 103.21.244.0/22;
+  set_real_ip_from 103.22.200.0/22;
+  set_real_ip_from 103.31.4.0/22;
+  set_real_ip_from 141.101.64.0/18;
+  set_real_ip_from 108.162.192.0/18;
+  set_real_ip_from 190.93.240.0/20;
+  set_real_ip_from 188.114.96.0/20;
+  set_real_ip_from 197.234.240.0/22;
+  set_real_ip_from 198.41.128.0/17;
+  set_real_ip_from 162.158.0.0/15;
+  set_real_ip_from 104.16.0.0/13;
+  set_real_ip_from 104.24.0.0/14;
+  set_real_ip_from 172.64.0.0/13;
+  set_real_ip_from 131.0.72.0/22;
+  set_real_ip_from 2400:cb00::/32;
+  set_real_ip_from 2606:4700::/32;
+  set_real_ip_from 2803:f800::/32;
+  set_real_ip_from 2405:b500::/32;
+  set_real_ip_from 2405:8100::/32;
+  set_real_ip_from 2a06:98c0::/29;
+  set_real_ip_from 2c0f:f248::/32;
+
   # Access records keep method, path, protocol, status, and user agent. The
   # query string and Referer are omitted so verification tokens cannot leak.
-  log_format auth_access '$remote_addr - $remote_user [$time_local] '
+  # The address is the router address, not the visitor address.
+  log_format auth_access '$realip_remote_addr - $remote_user [$time_local] '
                          '"$request_method $uri $server_protocol" $status $body_bytes_sent '
                          '"$http_user_agent"';
 
@@ -35,7 +67,7 @@ http {
   client_body_timeout 5;
   client_header_timeout 5;
 
-  # Rate limiting zone: 10 req/s per IP, burst 20
+  # Rate limiting zone: 10 req/s per visitor address, burst 20
   limit_req_zone $binary_remote_addr zone=exploit:10m rate=10r/s;
 
   # Block known exploit bots / scanners by user-agent

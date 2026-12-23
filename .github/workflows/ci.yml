@@ -59,7 +59,7 @@ jobs:
       - name: Install Bats
         run: sudo apt-get update && sudo apt-get install -y bats
 
-      - name: Smoke test edge routing, log redaction, and query pass-through
+      - name: Smoke test edge routing, rate limit, log redaction, and query pass-through
         run: bats test/ci/nginx-edge-smoke.bats
 
   check-workflows:

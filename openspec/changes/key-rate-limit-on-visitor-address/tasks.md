@@ -24,14 +24,14 @@ Commit this group before group 2. The template and the application do not change
 
 ## 2. Key the limit on the visitor address
 
-- [ ] 2.1 In `test/ci/nginx-edge-smoke.bats`, reverse the expected results of the first four tests from task 1.2. In the tests with two visitors, the second batch gets 21 responses with 502. In the tests with one visitor, the second batch gets 503 responses. Make sure that all four tests fail against the current template.
-- [ ] 2.2 Update `config/nginx.conf.erb` as in design decisions 1 to 4. Compare the Cloudflare ranges with the two published lists on that day, and put the source and the date in the comment. Make sure that the `nginx -t` command from `.github/workflows/ci.yml` and all Bats tests pass.
-- [ ] 2.3 Prove that the tests can fail. Use `NGINX_ERB` with temporary copies of the template, and do not commit the copies:
+- [x] 2.1 In `test/ci/nginx-edge-smoke.bats`, reverse the expected results of the first four tests from task 1.2. In the tests with two visitors, the second batch gets 21 responses with 502. In the tests with one visitor, the second batch gets 503 responses. Make sure that all four tests fail against the current template.
+- [x] 2.2 Update `config/nginx.conf.erb` as in design decisions 1 to 4. Compare the Cloudflare ranges with the two published lists on that day, and put the source and the date in the comment. Make sure that the `nginx -t` command from `.github/workflows/ci.yml` and all Bats tests pass.
+- [x] 2.3 Prove that the tests can fail. Use `NGINX_ERB` with temporary copies of the template, and do not commit the copies:
   - Without the Cloudflare ranges, both Cloudflare address tests must fail.
   - With `real_ip_recursive off`, both Cloudflare address tests must fail.
   - With `set_real_ip_from 0.0.0.0/0` added, the forged-header test must fail.
   - With `$remote_addr` in the log format, the access log test must fail.
-- [ ] 2.4 Update `docs/deployment.md`. State that the first field of the nginx access record is the router address. Add the steps to compare and update the Cloudflare ranges, with links to both lists. Add the rate limit to the smoke test step name in `.github/workflows/ci.yml`. Make sure that `npm run prettier:check` passes.
+- [x] 2.4 Update `docs/deployment.md`. State that the first field of the nginx access record is the router address. Add the steps to compare and update the Cloudflare ranges, with links to both lists. Add the rate limit to the smoke test step name in `.github/workflows/ci.yml`. Make sure that `npm run prettier:check` passes.
 
 Commit tasks 2.1, 2.2, and 2.4 together.
 

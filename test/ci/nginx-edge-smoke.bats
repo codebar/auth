@@ -261,36 +261,36 @@ assert_marker_absent() {
   assert_marker_absent synthetic-nginx-query "$BATS_TEST_TMPDIR/access.log" "$BATS_TEST_TMPDIR/error.log"
 }
 
-@test "two visitors behind one router address" {
+@test "two visitors behind one router address have separate allowances" {
   set -euo pipefail
   start_nginx_behind_routers
 
   assert_fresh_allowance "$router_1" "203.0.113.1"
-  assert_used_allowance "$router_1" "203.0.113.2"
+  assert_fresh_allowance "$router_1" "203.0.113.2"
 }
 
-@test "one visitor behind two router addresses" {
+@test "one visitor behind two router addresses has one allowance" {
   set -euo pipefail
   start_nginx_behind_routers
 
   assert_fresh_allowance "$router_1" "203.0.113.1"
-  assert_fresh_allowance "$router_2" "203.0.113.1"
+  assert_used_allowance "$router_2" "203.0.113.1"
 }
 
-@test "two visitors behind one Cloudflare address" {
+@test "two visitors behind one Cloudflare address have separate allowances" {
   set -euo pipefail
   start_nginx_behind_routers
 
   assert_fresh_allowance "$router_1" "203.0.113.1, $cloudflare_1"
-  assert_used_allowance "$router_1" "203.0.113.2, $cloudflare_1"
+  assert_fresh_allowance "$router_1" "203.0.113.2, $cloudflare_1"
 }
 
-@test "one visitor behind two Cloudflare addresses" {
+@test "one visitor behind two Cloudflare addresses has one allowance" {
   set -euo pipefail
   start_nginx_behind_routers
 
   assert_fresh_allowance "$router_1" "203.0.113.1, $cloudflare_1"
-  assert_fresh_allowance "$router_2" "203.0.113.1, $cloudflare_2"
+  assert_used_allowance "$router_2" "203.0.113.1, $cloudflare_2"
 }
 
 @test "a forged X-Forwarded-For value does not give a new allowance" {
