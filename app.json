@@ -33,6 +33,23 @@
     "CODEBAR_AUTH_URL": {
       "description": "Base URL for auth service",
       "value": "https://auth.codebar.io"
+    },
+    "SES_ACCESS_KEY_ID": {
+      "description": "Access key for the mail-sending IAM user",
+      "required": true
+    },
+    "SES_SECRET_ACCESS_KEY": {
+      "description": "Secret access key for the mail-sending IAM user",
+      "required": true
+    },
+    "MAGIC_LINK_FROM_EMAIL": {
+      "description": "Sender address; the SES policy must permit it",
+      "value": "auth-noreply@codebar.io",
+      "required": false
+    },
+    "NODE_ENV": {
+      "description": "Set by the Node buildpack in production; the mail check and send branch depend on it",
+      "value": "production"
     }
   },
 

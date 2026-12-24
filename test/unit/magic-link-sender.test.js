@@ -13,7 +13,6 @@ const session = {
 
 const productionEnv = (overrides = {}) => ({
   NODE_ENV: "production",
-  MAIL_TRANSPORT: "ses",
   SES_ACCESS_KEY_ID: "AKIDTEST",
   SES_SECRET_ACCESS_KEY: "test-secret",
   ...overrides,
@@ -45,9 +44,8 @@ test("the factory creates no client and no send happens in development", async (
     logger,
     sesClientFactory: () => {
       created += 1;
-      return { send: async () => t.fail("no SES send in development") };
+      return { send: async () => t.fail("no send in development") };
     },
-    fetchImpl: async () => t.fail("no SendGrid send in development"),
   });
 
   await sender(session);
@@ -88,13 +86,9 @@ test("an accepted SES send records the message identifier", async (t) => {
   t.equal(
     JSON.stringify(info).includes("user@codebar.io"),
     false,
-    "the address stays out of the record",
+    "the address stays out",
   );
-  t.equal(
-    JSON.stringify(info).includes("token="),
-    false,
-    "the link stays out of the record",
-  );
+  t.equal(JSON.stringify(info).includes("token="), false, "the link stays out");
 });
 
 test("one client is reused for the whole process", async (t) => {
@@ -120,6 +114,7 @@ test("one client is reused for the whole process", async (t) => {
     "AKIDTEST",
     "credentials come from the environment",
   );
+  t.equal(configs[0].maxAttempts, 2, "retries match the design");
 });
 
 test("a rejected send is sanitised and swallowed", async (t) => {
@@ -173,40 +168,7 @@ test("a stalled send is cut off by the deadline", async (t) => {
   t.equal(errors.length, 1, "exactly one failure is recorded");
   t.equal(errors[0].errorName, "TimeoutError", "the deadline is recorded");
   t.equal(errors[0].provider, "ses", "the provider is recorded");
-  t.ok(elapsed < 500, `the send was abandoned in ${elapsed}ms`);
-});
-
-test("a throwing selector is caught and recorded", async (t) => {
-  const { logger, errors } = recorder();
-  const sender = createMagicLinkSender({
-    env: productionEnv({ MAIL_TRANSPORT: "postmark" }),
-    logger,
-  });
-
-  await t.resolves(sender(session), "the sender never throws");
-
-  t.same(
-    errors,
-    [{ provider: "unknown", errorName: "Error" }],
-    "the failure is recorded without a provider",
-  );
-});
-
-test("a missing SendGrid key is recorded and swallowed", async (t) => {
-  const { logger, errors } = recorder();
-  const sender = createMagicLinkSender({
-    env: productionEnv({ MAIL_TRANSPORT: "sendgrid" }),
-    logger,
-    fetchImpl: async () => t.fail("no request without a key"),
-  });
-
-  await t.resolves(sender(session), "the sender never throws");
-
-  t.same(
-    errors,
-    [{ provider: "sendgrid", errorName: "MissingSendGridKey" }],
-    "the missing key is named",
-  );
+  t.ok(elapsed < 500, "the send was abandoned in " + elapsed + "ms");
 });
 
 test("a failing client factory is recorded and swallowed", async (t) => {
@@ -228,179 +190,27 @@ test("a failing client factory is recorded and swallowed", async (t) => {
   );
 });
 
-// The SendGrid branch is what an unset MAIL_TRANSPORT selects, so it needs the
-// same coverage as SES for the whole rollout window.
-test("an accepted SendGrid send records the provider message id", async (t) => {
-  const { logger, info } = recorder();
-  const calls = [];
+test("a throwing failure logger is the only escape from the no-throw contract", async (t) => {
   const sender = createMagicLinkSender({
-    env: productionEnv({
-      MAIL_TRANSPORT: "sendgrid",
-      SENDGRID_API_KEY: "SG.test",
-    }),
-    logger,
-    fetchImpl: async (url, options) => {
-      calls.push({ url, options });
-      return {
-        ok: true,
-        status: 202,
-        headers: {
-          get: (name) =>
-            name === "x-message-id" ? "sendgrid-message-id" : null,
-        },
-      };
+    env: productionEnv(),
+    logger: {
+      log: () => {},
+      error: () => {
+        throw new Error("logger failed");
+      },
     },
-  });
-
-  await sender(session);
-
-  t.equal(calls.length, 1, "one request");
-  t.equal(
-    calls[0].url,
-    "https://api.sendgrid.com/v3/mail/send",
-    "SendGrid send URL",
-  );
-  t.equal(calls[0].options.method, "POST", "POST");
-  t.equal(
-    calls[0].options.headers.Authorization,
-    "Bearer SG.test",
-    "bearer token",
-  );
-  t.equal(calls[0].options.headers["Content-Type"], "application/json", "JSON");
-  t.ok(calls[0].options.signal instanceof AbortSignal, "the send is abortable");
-  t.same(
-    info,
-    [{ provider: "sendgrid", messageId: "sendgrid-message-id" }],
-    "identifier recorded",
-  );
-
-  const body = JSON.parse(calls[0].options.body);
-  t.same(
-    body.tracking_settings,
-    { click_tracking: { enable: false }, open_tracking: { enable: false } },
-    "tracking stays off",
-  );
-  t.ok(
-    body.content[0].value.includes(session.url),
-    "the exact link is in the text part",
-  );
-});
-
-test("a refused SendGrid send records the status without its body", async (t) => {
-  const { logger, errors } = recorder();
-  let bodyRead = false;
-
-  const sender = createMagicLinkSender({
-    env: productionEnv({
-      MAIL_TRANSPORT: "sendgrid",
-      SENDGRID_API_KEY: "SG.test",
-    }),
-    logger,
-    fetchImpl: async () => ({
-      ok: false,
-      status: 401,
-      headers: { get: () => null },
-      text: async () => {
-        bodyRead = true;
-        return JSON.stringify({
-          errors: [{ message: "user@codebar.io is not authorized" }],
-        });
-      },
-    }),
-  });
-
-  await t.resolves(sender(session), "the sender never throws");
-
-  t.equal(bodyRead, true, "the body is consumed to release the connection");
-  t.same(
-    errors,
-    [{ provider: "sendgrid", errorName: "SendGridError", httpStatus: 401 }],
-    "status recorded",
-  );
-  t.equal(
-    JSON.stringify(errors).includes("user@codebar.io"),
-    false,
-    "the body is not logged",
-  );
-});
-
-test("the deadline passes an abort signal to the SES client", async (t) => {
-  const { logger } = recorder();
-  let received;
-  const sender = createMagicLinkSender({
-    env: productionEnv(),
-    logger,
-    sesClientFactory: () => ({
-      send: async (command, options) => {
-        received = options?.abortSignal;
-        return { MessageId: "id" };
-      },
-    }),
-  });
-
-  await sender(session);
-
-  t.ok(
-    received instanceof AbortSignal,
-    "the SDK send receives the abort signal",
-  );
-  t.equal(received.aborted, false, "it is not aborted on a normal send");
-});
-
-test("a retryable provider error is recorded by name", async (t) => {
-  const { logger, errors } = recorder();
-  const sender = createMagicLinkSender({
-    env: productionEnv(),
-    logger,
     sesClientFactory: () => ({
       send: async () => {
-        const error = new Error("throttled");
-        error.name = "TooManyRequestsException";
-        error.$metadata = { httpStatusCode: 429 };
-        throw error;
+        throw new Error("provider failed");
       },
     }),
   });
 
-  await sender(session);
-
-  t.same(
-    errors,
-    [
-      {
-        provider: "ses",
-        errorName: "TooManyRequestsException",
-        httpStatus: 429,
-      },
-    ],
-    "the retryable failure is recorded",
+  await t.rejects(
+    sender(session),
+    /logger failed/,
+    "a throwing error logger escapes",
   );
-});
-
-test("a failure that quotes the recipient and the link records neither", async (t) => {
-  const { logger, errors } = recorder();
-  const sender = createMagicLinkSender({
-    env: productionEnv(),
-    logger,
-    sesClientFactory: () => ({
-      send: async () => {
-        throw new Error(
-          "failed for " +
-            session.email +
-            " at " +
-            session.url +
-            " with test-secret",
-        );
-      },
-    }),
-  });
-
-  await sender(session);
-
-  const record = JSON.stringify(errors);
-  t.equal(record.includes(session.email), false, "no address");
-  t.equal(record.includes("token="), false, "no link");
-  t.equal(record.includes("test-secret"), false, "no credential");
 });
 
 test("a pino-shaped logger records outcomes", async (t) => {
@@ -442,8 +252,55 @@ test("a client that returns no result still records an acceptance", async (t) =>
   );
 });
 
-// The default factory is the only place a real SESv2Client is constructed. It
-// takes no network call to build, so its configuration is checked directly.
+test("the abort signal and the deadline are wired to the client", async (t) => {
+  const { logger } = recorder();
+  let received;
+  const sender = createMagicLinkSender({
+    env: productionEnv(),
+    logger,
+    sesClientFactory: () => ({
+      send: async (command, options) => {
+        received = options?.abortSignal;
+        return { MessageId: "id" };
+      },
+    }),
+  });
+
+  await sender(session);
+
+  t.ok(
+    received instanceof AbortSignal,
+    "the SDK send receives the abort signal",
+  );
+  t.equal(received.aborted, false, "it is not aborted on a normal send");
+});
+
+test("a failure that quotes the recipient and the link records neither", async (t) => {
+  const { logger, errors } = recorder();
+  const sender = createMagicLinkSender({
+    env: productionEnv(),
+    logger,
+    sesClientFactory: () => ({
+      send: async () => {
+        throw new Error(
+          "failed for " +
+            session.email +
+            " at " +
+            session.url +
+            " with test-secret",
+        );
+      },
+    }),
+  });
+
+  await sender(session);
+
+  const record = JSON.stringify(errors);
+  t.equal(record.includes(session.email), false, "no address");
+  t.equal(record.includes("token="), false, "no link");
+  t.equal(record.includes("test-secret"), false, "no credential");
+});
+
 test("the default client factory builds a configured SES client", async (t) => {
   const client = defaultSesClientFactory({
     region: "eu-west-1",

@@ -18,32 +18,8 @@ const expirySentence = (expiresIn) => {
   return `This link expires in ${minutes} ${unit}.`;
 };
 
-// Message bodies for a magic-link email. Shared by the SendGrid and SES
-// builders so both transports deliver identical content.
+// Message bodies for a magic-link email.
 export const magicLinkBody = ({ url, expiresIn = MAGIC_LINK_EXPIRES_IN }) => ({
   text: `Click the link below to sign in to codebar:\n\n${url}\n\n${expirySentence(expiresIn)}`,
   html: `<p>Click the button below to sign in to codebar.</p><p><a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 18px;background-color:#2e5fa3;color:#ffffff;border-radius:4px;text-decoration:none;">Sign in to codebar</a></p><p>${expirySentence(expiresIn)}</p>`,
 });
-
-// Build the SendGrid v3 mail/send request body for a magic-link email.
-// Tracked separately so the request shape can be unit-tested without a
-// SendGrid API call or the auth instance's DB pool.
-export const buildMagicLinkPayload = ({ email, url, fromEmail, subject }) => {
-  const body = magicLinkBody({ url });
-
-  return {
-    personalizations: [{ to: [{ email }] }],
-    from: { email: fromEmail },
-    subject,
-    tracking_settings: {
-      // Magic-link URL must read as the real codebar.io link,
-      // not a Sendgrid /LsClick tracking redirect.
-      click_tracking: { enable: false },
-      open_tracking: { enable: false },
-    },
-    content: [
-      { type: "text/plain", value: body.text },
-      { type: "text/html", value: body.html },
-    ],
-  };
-};

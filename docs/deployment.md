@@ -60,6 +60,17 @@ Correct the problem with a new release. After the new release handles traffic, r
 - Nginx access records
 - Application request records
 
+**Mail settings:** A Heroku rollback restores the config vars of the target release together with its code ([Heroku documentation](https://devcenter.heroku.com/articles/releases#rollback)). If the target release has incorrect mail settings, the app cannot deliver magic links, or it does not start. The user cannot see a failed send, because the sign-in form still reports success.
+
+1. Before the rollback, read the config vars of the target release with `heroku releases:info v42`. The output contains secrets. Do not share it.
+2. Select a release that has `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`. If its code reads `MAIL_TRANSPORT`, make sure that the value is `ses`.
+3. After the rollback, set each missing or replaced value again with `heroku config:set`. Do this before the next deploy.
+4. Request one sign-in link and sign in with it. The rollback is complete only when this sign-in works.
+
+`NODE_ENV` is set to `production` by the Node buildpack. Do not unset it: the
+mail configuration check and the production send branch both depend on it, and
+without it links are logged instead of sent.
+
 ## Monitoring
 
 ```bash

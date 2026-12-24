@@ -1,15 +1,10 @@
 export const SES_REGION = "eu-west-1";
 
 // Check the mail settings a production boot needs. Outside production the
-// service records links locally, and while SendGrid is the selected transport
-// no SES setting is required. Throws one error that names every problem and no
-// value, so a failed boot is a readable deploy log.
-export const assertMailConfiguration = ({
-  isProduction,
-  transport,
-  ses = {},
-}) => {
-  if (!isProduction || transport !== "ses") return;
+// service records links locally. Throws one error that names every problem and
+// no value, so a failed boot is a readable deploy log.
+export const assertMailConfiguration = ({ isProduction, ses = {} }) => {
+  if (!isProduction) return;
 
   const problems = [];
   const value = (raw) => (typeof raw === "string" ? raw : "");
@@ -25,8 +20,6 @@ export const assertMailConfiguration = ({
   if (!ses.secretAccessKey) problems.push("SES_SECRET_ACCESS_KEY is not set");
 
   if (problems.length > 0) {
-    throw new Error(
-      `Mail configuration is invalid for MAIL_TRANSPORT=ses: ${problems.join("; ")}`,
-    );
+    throw new Error(`Mail configuration is invalid: ${problems.join("; ")}`);
   }
 };
