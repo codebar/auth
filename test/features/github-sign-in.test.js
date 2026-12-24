@@ -34,11 +34,11 @@ test("GitHub sign-in callback destination", async (t) => {
   for (const [label, submitted, expected] of [
     ["keeps the OAuth authorize URL", authorize, authorize],
     ["keeps the profile URL", `${BASE}/profile`, `${BASE}/profile`],
-    ["defaults to home", undefined, "/"],
+    ["defaults to the profile", undefined, `${BASE}/profile`],
     [
-      "passes another origin through",
+      "replaces another origin with the profile",
       "https://other.example/x",
-      "https://other.example/x",
+      `${BASE}/profile`,
     ],
   ]) {
     t.equal(await submittedCallbackURL(submitted), expected, label);

@@ -1,6 +1,26 @@
 import appConfig from "../../config.js";
 
 /**
+ * Limit a submitted post-auth destination to this app's own origin.
+ *
+ * Better Auth checks callbackURL against trustedOrigins only for HTTP
+ * requests, not for calls through auth.api, so callers must check it here.
+ *
+ * @param {unknown} value - Submitted destination, absolute or relative
+ * @returns {string} Absolute URL on this app; /profile for anything else
+ */
+export function safeCallbackURL(value) {
+  const base = new URL(appConfig.base_url);
+  const url =
+    typeof value === "string" && value ? URL.parse(value, base) : null;
+
+  // Not url.origin: a blob: URL reports the origin of the URL inside it.
+  const isOurs = url?.protocol === base.protocol && url.host === base.host;
+
+  return isOurs ? url.href : `${appConfig.base_url}/profile`;
+}
+
+/**
  * Build the post-auth callback URL from the current request.
  *
  * If the request carries OAuth 2.1 authorize params (response_type, client_id,
