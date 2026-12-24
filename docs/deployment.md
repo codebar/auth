@@ -79,14 +79,14 @@ Nginx sends the address to the application in `X-Client-IP` and replaces any val
 
 Cloudflare publishes its ranges for [IPv4](https://www.cloudflare.com/ips-v4) and [IPv6](https://www.cloudflare.com/ips-v6). If a published range is not in the config, visitors who arrive through that range share the allowance of a Cloudflare address.
 
+The `cloudflare-ranges` workflow compares the config with the published lists each Monday. It fails if they differ or if it cannot download the lists.
+
 To update the ranges:
 
-1. Compare the config with the published lists. No output means that the config is up to date.
+1. Run the same comparison. In the output, `+` marks a range to add and `-` marks a range to remove.
 
    ```bash
-   diff \
-     <(sed -nE 's/^ *set_real_ip_from ([^;]+);/\1/p' config/nginx.conf.erb | grep -v '^10\.' | sort) \
-     <(for v in 4 6; do curl -fsS "https://www.cloudflare.com/ips-v$v"; echo; done | grep . | sort)
+   scripts/check-cloudflare-ranges.sh
    ```
 
 2. Add or remove the `set_real_ip_from` lines that differ. Do not change the `10.0.0.0/8` line.
