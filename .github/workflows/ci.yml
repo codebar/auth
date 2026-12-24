@@ -62,6 +62,9 @@ jobs:
       - name: Smoke test edge routing, rate limit, log redaction, and query pass-through
         run: bats test/ci/nginx-edge-smoke.bats
 
+      - name: Test the Cloudflare range check
+        run: bats test/ci/cloudflare-ranges.bats
+
   check-workflows:
     permissions:
       security-events: write

@@ -1,0 +1,24 @@
+name: cloudflare-ranges
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/cloudflare-ranges.yml
+      - config/nginx.conf.erb
+      - scripts/check-cloudflare-ranges.sh
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: "Compare Cloudflare ranges"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-cloudflare-ranges.sh
