@@ -5,7 +5,7 @@ import { Message } from "../components/common.js";
 import { GitHubButton, MagicLinkButton } from "../components/login.js";
 import { getAuthFromContext } from "../utils/auth.js";
 import { logout } from "../handlers/logout.js";
-import { getCallbackURL } from "../utils/callback-url.js";
+import { getCallbackURL, safeCallbackURL } from "../utils/callback-url.js";
 import { friendlyError } from "../utils/friendly-error.js";
 import appConfig from "../../config.js";
 
@@ -99,7 +99,7 @@ async function sendMagicLink(c) {
 async function startGitHubOAuth(c) {
   const auth = getAuthFromContext(c);
   const body = await c.req.parseBody();
-  const callbackURL = body.callbackURL || "/";
+  const callbackURL = safeCallbackURL(body.callbackURL);
 
   const data = await auth.api.signInSocial({
     body: { provider: "github", callbackURL },

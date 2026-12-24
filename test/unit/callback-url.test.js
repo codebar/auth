@@ -1,5 +1,8 @@
 import { test } from "tap";
-import { getCallbackURL } from "../../src/app/utils/callback-url.js";
+import {
+  getCallbackURL,
+  safeCallbackURL,
+} from "../../src/app/utils/callback-url.js";
 import appConfig, {
   AUTH_DEFAULT_PORT,
   PLANNER_DEFAULT_PORT,
@@ -58,4 +61,27 @@ test("uses base_url for /profile redirect", async (t) => {
   const result = getCallbackURL(mockCtx(`${BASE}/login`));
 
   t.equal(result, `${appConfig.base_url}/profile`);
+});
+
+test("safeCallbackURL keeps destinations on this app", async (t) => {
+  t.equal(safeCallbackURL(`${BASE}/profile?a=1`), `${BASE}/profile?a=1`);
+  t.equal(safeCallbackURL("/whoami"), `${BASE}/whoami`);
+});
+
+test("safeCallbackURL replaces everything else with /profile", async (t) => {
+  for (const value of [
+    "https://other.example/x",
+    "//other.example/x",
+    "/\\other.example/x",
+    `${BASE}.other.example/x`,
+    `${BASE}@other.example/x`,
+    "javascript:alert(1)",
+    `blob:${BASE}/x`,
+    "http://",
+    "",
+    undefined,
+    ["/whoami"],
+  ]) {
+    t.equal(safeCallbackURL(value), `${BASE}/profile`, String(value));
+  }
 });
