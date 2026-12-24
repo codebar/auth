@@ -68,9 +68,34 @@ heroku ps                   # Check dyno status
 heroku releases             # View deployment history
 ```
 
+## Visitor Address and Rate Limits
+
+Nginx trusts the Heroku router range and the Cloudflare ranges in `config/nginx.conf.erb`. It uses the last address in `X-Forwarded-For` that is not in these ranges as the visitor address. Two limits use this address:
+
+- The nginx rate limit, for all requests that nginx does not block by path or user agent.
+- The Better Auth rate limits, for requests to paths under `/api/auth/` and to the two discovery documents under `/.well-known/`.
+
+Nginx sends the address to the application in `X-Client-IP` and replaces any value that the visitor sent. Better Auth trusts only this header. It also stores the address in each new session record, and it cuts an IPv6 address to its `/64` prefix.
+
+Cloudflare publishes its ranges for [IPv4](https://www.cloudflare.com/ips-v4) and [IPv6](https://www.cloudflare.com/ips-v6). If a published range is not in the config, visitors who arrive through that range share the allowance of a Cloudflare address.
+
+To update the ranges:
+
+1. Compare the config with the published lists. No output means that the config is up to date.
+
+   ```bash
+   diff \
+     <(sed -nE 's/^ *set_real_ip_from ([^;]+);/\1/p' config/nginx.conf.erb | grep -v '^10\.' | sort) \
+     <(for v in 4 6; do curl -fsS "https://www.cloudflare.com/ips-v$v"; echo; done | grep . | sort)
+   ```
+
+2. Add or remove the `set_real_ip_from` lines that differ. Do not change the `10.0.0.0/8` line.
+3. Change the copy date in the comment above the list.
+4. Open a PR and make sure that the "Nginx edge config" job passes.
+
 ## HTTP Log Diagnostics
 
-Nginx access records keep the method, path, protocol, status, and user agent. They omit the request query and the `Referer` header. Nginx sends HTTP error details to `/dev/null`. It keeps startup diagnostics on stderr.
+Nginx access records keep the method, path, protocol, status, and user agent. The first field is the address of the Heroku router, not the address of the visitor. The records omit the request query and the `Referer` header. Nginx sends HTTP error details to `/dev/null`. It keeps startup diagnostics on stderr.
 
 Application request records keep the method and path. They add the response status and the response time. They omit the request query and redact `Cookie`, `Authorization`, `User-Agent`, and `Referer`.
 
