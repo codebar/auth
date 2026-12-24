@@ -80,36 +80,39 @@ test("magic links feature tests", async (t) => {
     t.ok(!html.includes("INVALID_TOKEN"), "does not show raw error code");
   });
 
-  t.test("/login fails on a percent sign in an error message", async (t) => {
+  t.test("/login shows a percent sign in an error message", async (t) => {
     const testInstance = await getTestInstance(t);
     const app = createApp(testInstance.auth);
 
     const res = await app.request("/login?error=100%25+done");
 
-    t.equal(res.status, 500, "page fails to render");
+    t.equal(res.status, 200, "page loads");
+    t.match(await res.text(), /100% done/, "shows the message");
   });
 
   t.test(
-    "/login/magic-link fails on a percent sign in an error message",
+    "/login/magic-link shows a percent sign in an error message",
     async (t) => {
       const testInstance = await getTestInstance(t);
       const app = createApp(testInstance.auth);
 
       const res = await app.request("/login/magic-link?error=100%25+done");
 
-      t.equal(res.status, 500, "page fails to render");
+      t.equal(res.status, 200, "page loads");
+      t.match(await res.text(), /100% done/, "shows the message");
     },
   );
 
   t.test(
-    "/login/magic-link fails on a percent sign in a success message",
+    "/login/magic-link shows a percent sign in a success message",
     async (t) => {
       const testInstance = await getTestInstance(t);
       const app = createApp(testInstance.auth);
 
       const res = await app.request("/login/magic-link?success=100%25+done");
 
-      t.equal(res.status, 500, "page fails to render");
+      t.equal(res.status, 200, "page loads");
+      t.match(await res.text(), /100% done/, "shows the message");
     },
   );
 

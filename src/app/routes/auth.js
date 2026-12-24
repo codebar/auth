@@ -13,7 +13,7 @@ function showLogin(c) {
   const error = c.req.query("error");
   const success = c.req.query("success");
   const callbackURL = getCallbackURL(c);
-  const friendly = error ? friendlyError(decodeURIComponent(error)) : null;
+  const friendly = error ? friendlyError(error) : null;
 
   return c.html(
     Layout({
@@ -39,7 +39,7 @@ function showLogin(c) {
 function showMagicLinkForm(c) {
   const callbackURL = c.req.query("callbackURL") || getCallbackURL(c);
   const error = c.req.query("error");
-  const friendly = error ? friendlyError(decodeURIComponent(error)) : null;
+  const friendly = error ? friendlyError(error) : null;
 
   return c.html(
     Layout({
